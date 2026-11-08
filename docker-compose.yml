@@ -1,0 +1,49 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: cinema_pg
+    environment:
+      POSTGRES_DB: cinema
+      POSTGRES_USER: cinema
+      POSTGRES_PASSWORD: cinema
+    ports:
+      - "5432:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      # :z relabels the files for SELinux hosts (Fedora, RHEL); without it the container gets "Permission denied"
+      - ./db/01_schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro,z
+      - ./db/02_triggers_procedures.sql:/docker-entrypoint-initdb.d/02_triggers_procedures.sql:ro,z
+      - ./db/03_seed.sql:/docker-entrypoint-initdb.d/03_seed.sql:ro,z
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cinema -d cinema"]
+      interval: 5s
+      retries: 10
+
+  redis:
+    image: redis:7
+    container_name: cinema_redis
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 10
+
+  # Приложение (FastAPI) — раскомментировать, когда появится папка app/
+  # app:
+  #   build: ./app
+  #   environment:
+  #     DATABASE_URL: postgresql://cinema:cinema@postgres:5432/cinema
+  #     REDIS_URL: redis://redis:6379/0
+  #   ports:
+  #     - "8000:8000"
+  #   depends_on:
+  #     postgres: { condition: service_healthy }
+  #     redis:    { condition: service_healthy }
+
+volumes:
+  pg_data:
+  redis_data:

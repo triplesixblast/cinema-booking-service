@@ -1,0 +1,55 @@
+# ---------- 1. Временная блокировка места (строка + TTL) ----------
+# Клиент 1 выбрал место 228 на сеансе 1 — держим 600 секунд.
+# NX — поставить, только если ключа нет. Второй клиент получит nil.
+SET seat_lock:1:228 customer:1 NX EX 600
+SET seat_lock:1:228 customer:2 NX EX 600
+TTL seat_lock:1:228
+GET seat_lock:1:228
+
+# ---------- 2. Корзина оформления (хеш) ----------
+# checkout:{customer} → {seat_id: price}, живёт столько же, сколько блокировка
+HSET checkout:1 session 1 228 550 229 550
+EXPIRE checkout:1 600
+HGETALL checkout:1
+HLEN checkout:1
+HDEL checkout:1 229
+
+# ---------- 3. Кэш карточки сеанса (хеш) ----------
+# Чтобы не делать JOIN в Postgres на каждый показ афиши
+HSET session:1:info title "Звёздный путь домой" hall IMAX starts_at "2026-11-08 10:00" base_price 550
+EXPIRE session:1:info 3600
+HGET session:1:info title
+HMGET session:1:info hall starts_at
+
+# ---------- 4. Проданные места сеанса (множество) ----------
+# Быстрая отрисовка схемы зала: занято = продано ∪ заблокировано
+SADD session:1:sold 228 229 201
+SISMEMBER session:1:sold 228
+SCARD session:1:sold
+SMEMBERS session:1:sold
+
+# ---------- 5. Рейтинг фильмов по продажам (sorted set) ----------
+ZINCRBY top:movies:week 2 "Звёздный путь домой"
+ZINCRBY top:movies:week 3 "Кот в большом городе"
+ZINCRBY top:movies:week 1 "Тихий дом"
+ZINCRBY top:movies:week 1 "Звёздный путь домой"
+ZREVRANGE top:movies:week 0 2 WITHSCORES
+ZSCORE top:movies:week "Тихий дом"
+
+# ---------- 6. Ограничение частоты запросов (INCR + TTL) ----------
+# Не больше 5 попыток блокировки мест в минуту с одного клиента
+INCR rate:lock:customer:1
+EXPIRE rate:lock:customer:1 60 NX
+GET rate:lock:customer:1
+
+# ---------- 7. Атомарная блокировка нескольких мест (Lua) ----------
+# Либо блокируются все места, либо ни одного.
+# KEYS — ключи мест, ARGV[1] — владелец, ARGV[2] — TTL
+EVAL "for i, k in ipairs(KEYS) do if redis.call('EXISTS', k) == 1 then return 0 end end for i, k in ipairs(KEYS) do redis.call('SET', k, ARGV[1], 'EX', ARGV[2]) end return 1" 3 seat_lock:1:230 seat_lock:1:231 seat_lock:1:228 customer:3 600
+EVAL "for i, k in ipairs(KEYS) do if redis.call('EXISTS', k) == 1 then return 0 end end for i, k in ipairs(KEYS) do redis.call('SET', k, ARGV[1], 'EX', ARGV[2]) end return 1" 2 seat_lock:1:230 seat_lock:1:231 customer:3 600
+
+# Все заблокированные места сеанса 1
+SCAN 0 MATCH seat_lock:1:* COUNT 100
+
+# ---------- 8. Снятие блокировки после оплаты/отмены ----------
+DEL seat_lock:1:228 checkout:1
