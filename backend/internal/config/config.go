@@ -22,6 +22,8 @@ type Config struct {
 	Env      string     `env:"APP_ENV"      envDefault:"dev"           validate:"oneof=dev prod"`
 	LogLevel slog.Level `env:"LOG_LEVEL"    envDefault:"info"`
 	TimeZone string     `env:"APP_TIMEZONE" envDefault:"Europe/Moscow" validate:"required"`
+	// применять миграции при старте сервера; для dev, в проде их запускают отдельной командой
+	MigrateOnStart bool `env:"MIGRATE_ON_START" envDefault:"false"`
 
 	HTTP     HTTP     `envPrefix:"HTTP_"`
 	Postgres Postgres `envPrefix:"PG_"`

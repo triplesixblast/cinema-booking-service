@@ -1,3 +1,4 @@
+-- +goose Up
 CREATE TYPE seat_type     AS ENUM ('standard', 'vip', 'sofa');
 CREATE TYPE order_status  AS ENUM ('pending', 'paid', 'cancelled', 'refunded');
 CREATE TYPE ticket_status AS ENUM ('active', 'refunded');
@@ -90,3 +91,19 @@ CREATE TABLE session_price_log (
     new_price  NUMERIC(8,2) NOT NULL,
     changed_at TIMESTAMP    NOT NULL DEFAULT now()
 );
+
+-- +goose Down
+DROP TABLE session_price_log;
+DROP TABLE tickets;
+DROP TABLE orders;
+DROP TABLE customers;
+DROP TABLE sessions;
+DROP TABLE seat_price_coef;
+DROP TABLE seats;
+DROP TABLE halls;
+DROP TABLE movie_genres;
+DROP TABLE movies;
+DROP TABLE genres;
+DROP TYPE ticket_status;
+DROP TYPE order_status;
+DROP TYPE seat_type;

@@ -23,6 +23,7 @@ func TestParseDefaults(t *testing.T) {
 	assert.Equal(t, EnvDev, cfg.Env)
 	assert.True(t, cfg.IsDev())
 	assert.Equal(t, slog.LevelInfo, cfg.LogLevel)
+	assert.False(t, cfg.MigrateOnStart)
 	assert.Equal(t, ":8080", cfg.HTTP.Addr)
 	assert.Equal(t, 10*time.Second, cfg.HTTP.RequestTimeout)
 	assert.Empty(t, cfg.HTTP.CORSOrigins)
@@ -36,6 +37,7 @@ func TestParseOverrides(t *testing.T) {
 	cfg, err := parseFrom(map[string]string{
 		"APP_ENV":           "prod",
 		"LOG_LEVEL":         "debug",
+		"MIGRATE_ON_START":  "true",
 		"PG_DSN":            testDSN,
 		"PG_MAX_CONNS":      "25",
 		"HTTP_CORS_ORIGINS": "http://localhost:5173,http://localhost:3000",
@@ -45,6 +47,7 @@ func TestParseOverrides(t *testing.T) {
 
 	assert.False(t, cfg.IsDev())
 	assert.Equal(t, slog.LevelDebug, cfg.LogLevel)
+	assert.True(t, cfg.MigrateOnStart)
 	assert.Equal(t, int32(25), cfg.Postgres.MaxConns)
 	assert.Equal(t, []string{"http://localhost:5173", "http://localhost:3000"}, cfg.HTTP.CORSOrigins)
 	assert.Equal(t, 500*time.Millisecond, cfg.Redis.Timeout)

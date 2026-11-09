@@ -1,4 +1,6 @@
+-- +goose Up
 -- сеансы в одном зале не должны пересекаться (длительность фильма + 15 минут на уборку)
+-- +goose StatementBegin
 CREATE OR REPLACE FUNCTION trg_check_session_overlap() RETURNS trigger AS $$
 DECLARE
     new_end TIMESTAMP;
@@ -21,6 +23,7 @@ BEGIN
     RETURN NEW;
 END;
 $$ LANGUAGE plpgsql;
+-- +goose StatementEnd
 
 CREATE TRIGGER session_overlap
     BEFORE INSERT OR UPDATE ON sessions
@@ -28,6 +31,7 @@ CREATE TRIGGER session_overlap
 
 
 -- проверки при продаже билета + автоматический расчёт цены
+-- +goose StatementBegin
 CREATE OR REPLACE FUNCTION trg_ticket_before_insert() RETURNS trigger AS $$
 DECLARE
     s_hall  INT;
@@ -56,6 +60,7 @@ BEGIN
     RETURN NEW;
 END;
 $$ LANGUAGE plpgsql;
+-- +goose StatementEnd
 
 CREATE TRIGGER ticket_before_insert
     BEFORE INSERT ON tickets
@@ -63,6 +68,7 @@ CREATE TRIGGER ticket_before_insert
 
 
 -- пересчёт суммы заказа при любом изменении билетов
+-- +goose StatementBegin
 CREATE OR REPLACE FUNCTION trg_recalc_order_total() RETURNS trigger AS $$
 DECLARE
     oid INT := COALESCE(NEW.order_id, OLD.order_id);
@@ -74,6 +80,7 @@ BEGIN
     RETURN NULL;
 END;
 $$ LANGUAGE plpgsql;
+-- +goose StatementEnd
 
 CREATE TRIGGER recalc_order_total
     AFTER INSERT OR UPDATE OR DELETE ON tickets
@@ -81,6 +88,7 @@ CREATE TRIGGER recalc_order_total
 
 
 -- журнал изменения цены сеанса
+-- +goose StatementBegin
 CREATE OR REPLACE FUNCTION trg_log_price_change() RETURNS trigger AS $$
 BEGIN
     IF NEW.base_price <> OLD.base_price THEN
@@ -90,6 +98,7 @@ BEGIN
     RETURN NEW;
 END;
 $$ LANGUAGE plpgsql;
+-- +goose StatementEnd
 
 CREATE TRIGGER log_price_change
     AFTER UPDATE OF base_price ON sessions
@@ -98,12 +107,15 @@ CREATE TRIGGER log_price_change
 
 
 -- id места по залу, ряду и номеру
+-- +goose StatementBegin
 CREATE OR REPLACE FUNCTION seat_of(p_hall INT, p_row INT, p_seat INT)
 RETURNS INT LANGUAGE sql STABLE AS $$
     SELECT id FROM seats WHERE hall_id = p_hall AND row_num = p_row AND seat_num = p_seat;
 $$;
+-- +goose StatementEnd
 
 -- покупка нескольких мест одной транзакцией, если хоть одно место занято, откатывается весь заказ
+-- +goose StatementBegin
 CREATE OR REPLACE PROCEDURE buy_tickets(
     p_customer INT,
     p_session  INT,
@@ -123,8 +135,10 @@ BEGIN
     END LOOP;
 END;
 $$;
+-- +goose StatementEnd
 
 -- возврат заказа: разрешён не позже чем за час до начала сеанса
+-- +goose StatementBegin
 CREATE OR REPLACE PROCEDURE refund_order(p_order_id INT)
 LANGUAGE plpgsql AS $$
 BEGIN
@@ -141,8 +155,10 @@ BEGIN
     UPDATE orders  SET status = 'refunded' WHERE id = p_order_id;
 END;
 $$;
+-- +goose StatementEnd
 
 -- заполненность зала на сеансе, %
+-- +goose StatementBegin
 CREATE OR REPLACE FUNCTION session_occupancy(p_session INT)
 RETURNS NUMERIC LANGUAGE sql STABLE AS $$
     SELECT round(100.0 * count(t.id) / count(DISTINCT st.id), 1)
@@ -153,8 +169,10 @@ RETURNS NUMERIC LANGUAGE sql STABLE AS $$
                          AND t.status = 'active'
      WHERE s.id = p_session;
 $$;
+-- +goose StatementEnd
 
 -- свободные места на сеансе
+-- +goose StatementBegin
 CREATE OR REPLACE FUNCTION free_seats(p_session INT)
 RETURNS TABLE (seat_id INT, row_num INT, seat_num INT, seat_type seat_type)
 LANGUAGE sql STABLE AS $$
@@ -168,6 +186,7 @@ LANGUAGE sql STABLE AS $$
                           AND t.status = 'active')
      ORDER BY st.row_num, st.seat_num;
 $$;
+-- +goose StatementEnd
 
 -- материализованное представление для отчёта по выручке
 CREATE MATERIALIZED VIEW movie_revenue AS
@@ -178,3 +197,19 @@ SELECT m.id, m.title,
   LEFT JOIN sessions s ON s.movie_id = m.id
   LEFT JOIN tickets  t ON t.session_id = s.id AND t.status = 'active'
  GROUP BY m.id, m.title;
+
+-- +goose Down
+DROP MATERIALIZED VIEW movie_revenue;
+DROP FUNCTION free_seats(INT);
+DROP FUNCTION session_occupancy(INT);
+DROP PROCEDURE refund_order(INT);
+DROP PROCEDURE buy_tickets(INT, INT, INT[], INT);
+DROP FUNCTION seat_of(INT, INT, INT);
+DROP TRIGGER log_price_change ON sessions;
+DROP FUNCTION trg_log_price_change();
+DROP TRIGGER recalc_order_total ON tickets;
+DROP FUNCTION trg_recalc_order_total();
+DROP TRIGGER ticket_before_insert ON tickets;
+DROP FUNCTION trg_ticket_before_insert();
+DROP TRIGGER session_overlap ON sessions;
+DROP FUNCTION trg_check_session_overlap();

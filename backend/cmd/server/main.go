@@ -11,6 +11,8 @@ import (
 
 	_ "time/tzdata"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/triplesixblast/cinema-booking-service/backend/internal/config"
 	"github.com/triplesixblast/cinema-booking-service/backend/internal/logging"
 	"github.com/triplesixblast/cinema-booking-service/backend/internal/storage/postgres"
@@ -48,6 +50,12 @@ func run() error {
 	}
 	defer pool.Close()
 
+	if cfg.MigrateOnStart {
+		if err := migrate(ctx, pool, log); err != nil {
+			return err
+		}
+	}
+
 	rdb, err := redis.NewClient(ctx, redis.ClientOptions{
 		Addr:     cfg.Redis.Addr,
 		Password: cfg.Redis.Password,
@@ -82,4 +90,13 @@ func run() error {
 	}
 	log.Info("cinema server stopped")
 	return nil
+}
+
+func migrate(ctx context.Context, pool *pgxpool.Pool, log *slog.Logger) error {
+	migrator, err := postgres.NewMigrator(pool, log)
+	if err != nil {
+		return err
+	}
+	defer migrator.Close()
+	return migrator.Up(ctx)
 }

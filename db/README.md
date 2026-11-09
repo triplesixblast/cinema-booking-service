@@ -13,22 +13,18 @@ Redis хранит быстрые и временные данные: блоки
 ## Файлы
 
 ```
-db/01_schema.sql              типы, таблицы, ограничения, индексы
-db/02_triggers_procedures.sql триггеры, процедуры, функции, материализованное представление
-db/03_seed.sql                тестовые данные
-db/queries.sql                примеры запросов: CRUD, соединения, подзапросы, агрегация
-redis/commands.redis          ключи и сценарии Redis, Lua-скрипт блокировки мест
+backend/migrations/00001_schema.sql               типы, таблицы, ограничения, индексы
+backend/migrations/00002_triggers_procedures.sql  триггеры, процедуры, функции, материализованное представление
+db/03_seed.sql                                    тестовые данные
+db/queries.sql                                    примеры запросов: CRUD, соединения, подзапросы, агрегация
+redis/commands.redis                              ключи и сценарии Redis, Lua-скрипт блокировки мест
 ```
+
+Схему создают миграции [goose](https://github.com/pressly/goose): каждый файл — один шаг
+с разделом `Up` (применить) и `Down` (откатить). Применённые версии хранятся в таблице
+`goose_db_version`. Миграции не правят задним числом: любое изменение схемы — новый файл.
 
 ## Схема
-
-```
-genres ──< movie_genres >── movies ──< sessions >── halls ──< seats
-                                          │                     │
-customers ──< orders ──< tickets >────────┘─────────────────────┘
-seat_price_coef (коэффициент цены по типу места)
-session_price_log (журнал изменения цен)
-```
 
 | Таблица | Содержимое |
 |---------|------------|
@@ -108,10 +104,12 @@ session_price_log (журнал изменения цен)
 Команды выполняются из корня репозитория.
 
 ```bash
-docker compose up -d
+make up
+make migrate
+docker exec -i cinema_pg psql -U cinema -d cinema < db/03_seed.sql
 docker exec -i cinema_pg psql -U cinema -d cinema < db/queries.sql
 grep -v '^#' redis/commands.redis | docker exec -i cinema_redis redis-cli
 ```
 
-Схема, триггеры и тестовые данные применяются при первом старте контейнера.
-Пересоздать базу с нуля: `docker compose down -v && docker compose up -d`.
+Какие миграции применены: `make migrate-status`, откатить последнюю: `make migrate-down`.
+Пересоздать базу с нуля: `make reset`, затем `make migrate` и тестовые данные.

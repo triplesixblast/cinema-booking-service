@@ -32,9 +32,12 @@ Tailwind CSS; Docker Compose, nginx, Prometheus, GitHub Actions.
 ## Структура репозитория
 
 ```
-db/                 схема, триггеры и процедуры, тестовые данные, примеры запросов
-redis/              ключи и сценарии Redis, Lua-скрипт блокировки мест
-docker-compose.yml  локальное окружение
+backend/             бэкенд на Go: cmd/server — API, cmd/migrate — миграции
+backend/migrations/  миграции схемы БД: таблицы, триггеры, процедуры
+db/                  тестовые данные, примеры запросов
+redis/               ключи и сценарии Redis, Lua-скрипт блокировки мест
+docker-compose.yml   локальное окружение
+Makefile             команды для разработки, список: make help
 ```
 
 Схема БД, триггеры, процедуры и ключи Redis описаны в [db/README.md](db/README.md).
@@ -42,9 +45,13 @@ docker-compose.yml  локальное окружение
 ## Запуск
 
 ```bash
-docker compose up -d
+cp .env.example .env
+make up            # PostgreSQL и Redis
+make migrate       # схема БД
+docker exec -i cinema_pg psql -U cinema -d cinema < db/03_seed.sql   # тестовые данные
+make run           # бэкенд на localhost:8080
 ```
 
-Поднимаются PostgreSQL (`localhost:5432`, пользователь и пароль `cinema`) и Redis
-(`localhost:6379`). Схема и тестовые данные применяются при первом старте.
-Пересоздать окружение с нуля: `docker compose down -v && docker compose up -d`.
+PostgreSQL доступен на `localhost:5432` (пользователь и пароль `cinema`), Redis — на `localhost:6379`.
+Проверить, что бэкенд готов: `curl localhost:8080/readyz`.
+Пересоздать окружение с нуля: `make reset`, затем снова миграции и тестовые данные.
