@@ -1,3 +1,14 @@
+-- файл рассчитан на пустую базу, запускать через make seed
+-- ниже id заданы числами, поэтому счётчики должны начинаться с 1
+ALTER SEQUENCE genres_id_seq    RESTART;
+ALTER SEQUENCE movies_id_seq    RESTART;
+ALTER SEQUENCE halls_id_seq     RESTART;
+ALTER SEQUENCE seats_id_seq     RESTART;
+ALTER SEQUENCE sessions_id_seq  RESTART;
+ALTER SEQUENCE customers_id_seq RESTART;
+ALTER SEQUENCE orders_id_seq    RESTART;
+ALTER SEQUENCE tickets_id_seq   RESTART;
+
 INSERT INTO seat_price_coef VALUES ('standard', 1.00), ('vip', 1.50), ('sofa', 2.20);
 
 INSERT INTO genres (name) VALUES

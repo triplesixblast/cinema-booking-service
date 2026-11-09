@@ -18,7 +18,7 @@ import (
 )
 
 const (
-	usage          = "usage: migrate <up|down|status>"
+	usage          = "usage: migrate <up|down|status|seed>"
 	connectTimeout = 10 * time.Second
 )
 
@@ -35,7 +35,7 @@ func run(args []string) error {
 	}
 	command := args[0]
 	switch command {
-	case "up", "down", "status":
+	case "up", "down", "status", "seed":
 	default:
 		return fmt.Errorf("unknown command %q, %s", command, usage)
 	}
@@ -59,6 +59,10 @@ func run(args []string) error {
 		return err
 	}
 	defer pool.Close()
+
+	if command == "seed" {
+		return postgres.Seed(ctx, pool, log)
+	}
 
 	migrator, err := postgres.NewMigrator(pool, log)
 	if err != nil {

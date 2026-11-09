@@ -34,7 +34,8 @@ Tailwind CSS; Docker Compose, nginx, Prometheus, GitHub Actions.
 ```
 backend/             бэкенд на Go: cmd/server — API, cmd/migrate — миграции
 backend/migrations/  миграции схемы БД: таблицы, триггеры, процедуры
-db/                  тестовые данные, примеры запросов
+backend/seed/        тестовые данные
+db/                  описание схемы, примеры запросов
 redis/               ключи и сценарии Redis, Lua-скрипт блокировки мест
 docker-compose.yml   локальное окружение
 Makefile             команды для разработки, список: make help
@@ -48,10 +49,13 @@ Makefile             команды для разработки, список: m
 cp .env.example .env
 make up            # PostgreSQL и Redis
 make migrate       # схема БД
-docker exec -i cinema_pg psql -U cinema -d cinema < db/03_seed.sql   # тестовые данные
+make seed          # тестовые данные
 make run           # бэкенд на localhost:8080
 ```
 
+В тестовых данных шесть клиентов (например, `ivanov@mail.ru`) и администратор `admin@cinema.local`,
+пароль у всех — `password`. `make seed` заполняет только пустую базу, повторный запуск ничего не меняет.
+
 PostgreSQL доступен на `localhost:5432` (пользователь и пароль `cinema`), Redis — на `localhost:6379`.
 Проверить, что бэкенд готов: `curl localhost:8080/readyz`.
-Пересоздать окружение с нуля: `make reset`, затем снова миграции и тестовые данные.
+Пересоздать окружение с нуля: `make reset`, затем снова `make migrate` и `make seed`.

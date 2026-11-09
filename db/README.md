@@ -19,7 +19,7 @@ backend/migrations/00003_customer_auth.sql        пароль и роль кл�
 backend/migrations/00004_refresh_tokens.sql       refresh-токены
 backend/migrations/00005_error_codes.sql          собственные коды ошибок, запрет повторного возврата
 backend/migrations/00006_movie_revenue_index.sql  уникальный индекс на movie_revenue
-db/03_seed.sql                                    тестовые данные
+backend/seed/seed.sql                             тестовые данные
 db/queries.sql                                    примеры запросов: CRUD, соединения, подзапросы, агрегация
 redis/commands.redis                              ключи и сценарии Redis, Lua-скрипт блокировки мест
 ```
@@ -133,12 +133,14 @@ redis/commands.redis                              ключи и сценарии
 ```bash
 make up
 make migrate
-docker exec -i cinema_pg psql -U cinema -d cinema < db/03_seed.sql
+make seed
 docker exec -i cinema_pg psql -U cinema -d cinema < db/queries.sql
 grep -v '^#' redis/commands.redis | docker exec -i cinema_redis redis-cli
 ```
 
-В тестовых данных шесть клиентов и администратор `admin@cinema.local`, пароль у всех — `password`.
+`make seed` загружает тестовые данные одной транзакцией и только в пустую базу: если данные уже есть,
+команда ничего не делает. В тестовых данных шесть клиентов и администратор `admin@cinema.local`,
+пароль у всех — `password`.
 
 Какие миграции применены: `make migrate-status`, откатить последнюю: `make migrate-down`.
-Пересоздать базу с нуля: `make reset`, затем `make migrate` и тестовые данные.
+Пересоздать базу с нуля: `make reset`, затем `make migrate` и `make seed`.
