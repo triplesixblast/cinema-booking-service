@@ -10,7 +10,6 @@ services:
       - "5432:5432"
     volumes:
       - pg_data:/var/lib/postgresql/data
-      # :z relabels the files for SELinux hosts (Fedora, RHEL); without it the container gets "Permission denied"
       - ./db/01_schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro,z
       - ./db/02_triggers_procedures.sql:/docker-entrypoint-initdb.d/02_triggers_procedures.sql:ro,z
       - ./db/03_seed.sql:/docker-entrypoint-initdb.d/03_seed.sql:ro,z

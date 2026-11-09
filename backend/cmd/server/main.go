@@ -1,0 +1,85 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	_ "time/tzdata"
+
+	"github.com/triplesixblast/cinema-booking-service/backend/internal/config"
+	"github.com/triplesixblast/cinema-booking-service/backend/internal/logging"
+	"github.com/triplesixblast/cinema-booking-service/backend/internal/storage/postgres"
+	"github.com/triplesixblast/cinema-booking-service/backend/internal/storage/redis"
+	"github.com/triplesixblast/cinema-booking-service/backend/internal/transport/httpapi"
+)
+
+const connectTimeout = 10 * time.Second
+
+func main() {
+	if err := run(); err != nil {
+		fmt.Fprintf(os.Stderr, "cinema server: %v\n", err)
+		os.Exit(1)
+	}
+}
+
+func run() error {
+	cfg, err := config.Load()
+	if err != nil {
+		return err
+	}
+	log := logging.New(os.Stdout, cfg.LogLevel)
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	pool, err := postgres.NewPool(ctx, postgres.PoolOptions{
+		DSN:            cfg.Postgres.DSN,
+		MaxConns:       cfg.Postgres.MaxConns,
+		TimeZone:       cfg.TimeZone,
+		ConnectTimeout: connectTimeout,
+	})
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+
+	rdb, err := redis.NewClient(ctx, redis.ClientOptions{
+		Addr:     cfg.Redis.Addr,
+		Password: cfg.Redis.Password,
+		DB:       cfg.Redis.DB,
+		Timeout:  cfg.Redis.Timeout,
+	})
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if err := rdb.Close(); err != nil {
+			log.Warn("close redis client", slog.Any("error", err))
+		}
+	}()
+
+	srv := httpapi.NewServer(httpapi.Config{
+		Addr:              cfg.HTTP.Addr,
+		ReadHeaderTimeout: cfg.HTTP.ReadHeaderTimeout,
+		ReadTimeout:       cfg.HTTP.ReadTimeout,
+		IdleTimeout:       cfg.HTTP.IdleTimeout,
+		RequestTimeout:    cfg.HTTP.RequestTimeout,
+		ShutdownTimeout:   cfg.HTTP.ShutdownTimeout,
+		CORSOrigins:       cfg.HTTP.CORSOrigins,
+	}, log, map[string]httpapi.Checker{
+		"postgres": httpapi.CheckFunc(pool.Ping),
+		"redis":    httpapi.CheckFunc(func(ctx context.Context) error { return rdb.Ping(ctx).Err() }),
+	})
+
+	log.Info("starting cinema server", slog.String("env", cfg.Env), slog.String("timezone", cfg.TimeZone))
+	if err := srv.Run(ctx); err != nil {
+		return err
+	}
+	log.Info("cinema server stopped")
+	return nil
+}
