@@ -37,13 +37,21 @@ INSERT INTO sessions (movie_id, hall_id, starts_at, base_price) VALUES
     (5, 1, date_trunc('day', now()) + INTERVAL '2 day 20:30', 380),
     (3, 2, date_trunc('day', now()) + INTERVAL '2 day 15:00', 350);
 
-INSERT INTO customers (full_name, email, phone) VALUES
+-- пароль у всех: password
+INSERT INTO customers (full_name, email, phone, password_hash)
+SELECT c.*, '$2a$10$RcLSM7iG3Igvci.HIc1e3eXO/xLZki0su.276Q52.it9tDdSqDjLu'
+  FROM (VALUES
     ('Иванов Иван',      'ivanov@mail.ru',   '+79001112233'),
     ('Петрова Анна',     'petrova@mail.ru',  '+79002223344'),
     ('Сидоров Пётр',     'sidorov@gmail.com','+79003334455'),
     ('Кузнецова Мария',  'kuz@yandex.ru',    '+79004445566'),
     ('Смирнов Алексей',  'smirnov@mail.ru',  NULL),
-    ('Новикова Ольга',   'novikova@mail.ru', '+79005556677');  -- пока без покупок
+    ('Новикова Ольга',   'novikova@mail.ru', '+79005556677')  -- пока без покупок
+  ) AS c(full_name, email, phone);
+
+INSERT INTO customers (full_name, email, role, password_hash) VALUES
+    ('Администратор', 'admin@cinema.local', 'admin',
+     '$2a$10$RcLSM7iG3Igvci.HIc1e3eXO/xLZki0su.276Q52.it9tDdSqDjLu');
 
 CALL buy_tickets(1, 1, ARRAY[seat_of(3,5,8),
                              seat_of(3,5,9)]);

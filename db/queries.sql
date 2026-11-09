@@ -77,7 +77,7 @@ SELECT session_occupancy(1);
 SELECT * FROM free_seats(1) LIMIT 10;
 
 -- повторная продажа уже проданного места => ошибка уникального индекса
--- CALL buy_tickets(3, 1, ARRAY[(SELECT seat_id FROM tickets WHERE session_id = 1 LIMIT 1)]);
+-- CALL buy_tickets(3, 1, ARRAY[seat_of(3,5,8)]);
 
 -- пересекающийся сеанс => ошибка триггера session_overlap
 -- INSERT INTO sessions (movie_id, hall_id, starts_at, base_price)
@@ -90,3 +90,6 @@ SELECT * FROM session_price_log;
 -- возврат заказа
 CALL refund_order(1);
 SELECT id, status, total FROM orders WHERE id = 1;
+
+-- повторный возврат => ошибка P0105
+-- CALL refund_order(1);
