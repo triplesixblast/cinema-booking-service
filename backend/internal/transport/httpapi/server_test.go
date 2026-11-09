@@ -39,8 +39,9 @@ func newTestServer(t *testing.T, cfg Config, checks map[string]Checker) (*Server
 	return NewServer(cfg, logging.New(&logs, slog.LevelDebug), checks), &logs
 }
 
-func do(s *Server, method, target string, header http.Header) *httptest.ResponseRecorder {
-	req := httptest.NewRequest(method, target, nil)
+func do(t *testing.T, s *Server, method, target string, header http.Header) *httptest.ResponseRecorder {
+	t.Helper()
+	req := httptest.NewRequestWithContext(t.Context(), method, target, http.NoBody)
 	for k, v := range header {
 		req.Header[k] = v
 	}
@@ -64,7 +65,7 @@ func failCheck() Checker {
 func TestHealthz(t *testing.T) {
 	s, _ := newTestServer(t, testConfig(), nil)
 
-	rec := do(s, http.MethodGet, "/healthz", nil)
+	rec := do(t, s, http.MethodGet, "/healthz", nil)
 
 	assert.Equal(t, http.StatusOK, rec.Code)
 	assert.Equal(t, healthResponse{Status: statusOK}, decodeJSON[healthResponse](t, rec))
@@ -106,7 +107,7 @@ func TestReadyz(t *testing.T) {
 			s, _ := newTestServer(t, testConfig(), tt.checks)
 			s.draining.Store(tt.drain)
 
-			rec := do(s, http.MethodGet, "/readyz", nil)
+			rec := do(t, s, http.MethodGet, "/readyz", nil)
 
 			assert.Equal(t, tt.wantCode, rec.Code)
 			got := decodeJSON[healthResponse](t, rec)
@@ -119,7 +120,7 @@ func TestReadyz(t *testing.T) {
 func TestReadyzDoesNotLeakErrorDetails(t *testing.T) {
 	s, logs := newTestServer(t, testConfig(), map[string]Checker{"redis": failCheck()})
 
-	rec := do(s, http.MethodGet, "/readyz", nil)
+	rec := do(t, s, http.MethodGet, "/readyz", nil)
 
 	assert.NotContains(t, rec.Body.String(), "connection refused")
 	assert.Contains(t, logs.String(), "connection refused")
@@ -149,7 +150,7 @@ func TestRequestID(t *testing.T) {
 				header.Set(echo.HeaderXRequestID, tt.incoming)
 			}
 
-			rec := do(s, http.MethodGet, "/probe", header)
+			rec := do(t, s, http.MethodGet, "/probe", header)
 
 			got := rec.Header().Get(echo.HeaderXRequestID)
 			require.NotEmpty(t, got)
@@ -188,7 +189,7 @@ func TestErrorResponses(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			rec := do(s, tt.method, tt.target, nil)
+			rec := do(t, s, tt.method, tt.target, nil)
 
 			assert.Equal(t, tt.wantCode, rec.Code)
 			body := decodeJSON[errorBody](t, rec)
@@ -230,7 +231,7 @@ func TestCORS(t *testing.T) {
 	s, _ := newTestServer(t, cfg, nil)
 
 	preflight := func(origin string) *httptest.ResponseRecorder {
-		return do(s, http.MethodOptions, "/healthz", http.Header{
+		return do(t, s, http.MethodOptions, "/healthz", http.Header{
 			"Origin":                        {origin},
 			"Access-Control-Request-Method": {http.MethodGet},
 		})
@@ -253,7 +254,8 @@ func TestServeGracefulShutdown(t *testing.T) {
 		return c.String(http.StatusOK, "done")
 	})
 
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	var lc net.ListenConfig
+	ln, err := lc.Listen(t.Context(), "tcp", "127.0.0.1:0")
 	require.NoError(t, err)
 	addr := "http://" + ln.Addr().String()
 
@@ -304,7 +306,7 @@ func TestServeGracefulShutdown(t *testing.T) {
 // поэтому его можно вызывать из отдельной горутины.
 func get(t *testing.T, url string) (*http.Response, error) {
 	t.Helper()
-	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, url, nil)
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, url, http.NoBody)
 	if err != nil {
 		return nil, fmt.Errorf("build request: %w", err)
 	}

@@ -20,7 +20,7 @@ func decode(t *testing.T, buf *bytes.Buffer) map[string]any {
 
 func TestLoggerAddsRequestID(t *testing.T) {
 	var buf bytes.Buffer
-	log := New(&buf, slog.LevelInfo).With("component", "test")
+	log := New(&buf, slog.LevelInfo).With(slog.String("component", "test"))
 
 	log.InfoContext(WithRequestID(context.Background(), "req-42"), "hello")
 

@@ -1,0 +1,76 @@
+version: "2"
+
+run:
+  timeout: 5m
+
+linters:
+  # базовый набор: errcheck, govet, ineffassign, staticcheck, unused
+  default: standard
+  enable:
+    - bodyclose     # тело HTTP-ответа должно закрываться
+    - errname       # ошибки называются ErrXxx и XxxError
+    - errorlint     # ошибки сравниваем через errors.Is/As, а не через ==
+    - exhaustive    # в switch по перечислению разобраны все значения
+    - fatcontext    # контекст не разрастается в цикле
+    - gocritic      # набор мелких проверок на ошибки и стиль
+    - gosec         # типовые проблемы безопасности
+    - intrange      # for i := range n вместо счётчика, где это проще
+    - misspell      # опечатки в английских словах
+    - nilerr        # нельзя вернуть nil, когда на руках ошибка
+    - noctx         # HTTP- и SQL-запросы только с контекстом
+    - nolintlint    # каждое //nolint с причиной и конкретным линтером
+    - revive        # стиль и комментарии к экспортируемым именам
+    - sloglint      # единый стиль логов slog
+    - testifylint   # правильное использование testify
+    - unconvert     # лишние преобразования типов
+    - unparam       # параметры, которые не нужны
+    - usestdlibvars # http.MethodGet вместо "GET" и т. п.
+    - wastedassign  # присваивания, которые ничего не делают
+
+  settings:
+    errcheck:
+      check-type-assertions: true
+    exhaustive:
+      default-signifies-exhaustive: true
+    gocritic:
+      enabled-tags: [diagnostic, style, performance]
+      disabled-checks:
+        - hugeParam
+        - unnamedResult
+        - whyNoLint
+    govet:
+      enable: [nilness]
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+    revive:
+      enable-default-rules: true
+      rules:
+        - name: exported
+          disabled: true
+        - name: package-comments
+          disabled: true
+    sloglint:
+      attr-only: true
+      no-global: all
+      context: scope
+      key-naming-case: snake
+    testifylint:
+      enable-all: true
+
+  exclusions:
+    generated: lax
+    presets:
+      - std-error-handling
+    rules:
+      - path: _test\.go
+        linters: [gosec, unparam]
+
+formatters:
+  enable:
+    - gofumpt
+    - goimports
+  settings:
+    goimports:
+      local-prefixes:
+        - github.com/triplesixblast/cinema-booking-service

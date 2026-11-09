@@ -96,7 +96,7 @@ func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
 	}
 
 	s.draining.Store(true)
-	s.log.Info("http server shutting down", slog.String("timeout", s.cfg.ShutdownTimeout.String()))
+	s.log.InfoContext(ctx, "http server shutting down", slog.String("timeout", s.cfg.ShutdownTimeout.String()))
 
 	shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), s.cfg.ShutdownTimeout)
 	defer cancel()
@@ -106,6 +106,6 @@ func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
 	if err := <-errCh; err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return fmt.Errorf("serve http: %w", err)
 	}
-	s.log.Info("http server stopped")
+	s.log.InfoContext(ctx, "http server stopped")
 	return nil
 }
