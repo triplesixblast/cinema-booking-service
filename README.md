@@ -34,6 +34,7 @@ Tailwind CSS; Docker Compose, nginx, Prometheus, GitHub Actions.
 ```
 backend/             бэкенд на Go: cmd/server — API, cmd/migrate — миграции
 backend/migrations/  миграции схемы БД: таблицы, триггеры, процедуры
+backend/queries/     SQL-запросы, из которых sqlc генерирует Go-код
 backend/seed/        тестовые данные
 db/                  описание схемы, примеры запросов
 redis/               ключи и сценарии Redis, Lua-скрипт блокировки мест

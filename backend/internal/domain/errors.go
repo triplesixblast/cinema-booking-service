@@ -1,0 +1,21 @@
+package domain
+
+import "errors"
+
+var (
+	ErrNotFound      = errors.New("not found")
+	ErrAlreadyExists = errors.New("already exists")
+	ErrInvalidInput  = errors.New("invalid input")
+	ErrHasDependents = errors.New("record is referenced by other records")
+
+	ErrEmailTaken = errors.New("email is already taken")
+
+	ErrSessionOverlap = errors.New("session overlaps another session in the hall")
+	ErrSessionStarted = errors.New("session has already started")
+
+	ErrSeatTaken     = errors.New("seat is already sold")
+	ErrSeatNotInHall = errors.New("seat does not belong to the session hall")
+
+	ErrRefundTooLate      = errors.New("less than an hour before the session")
+	ErrOrderNotRefundable = errors.New("order is not paid or already refunded")
+)

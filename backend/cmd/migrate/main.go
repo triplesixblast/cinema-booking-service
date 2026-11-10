@@ -52,7 +52,7 @@ func run(args []string) error {
 	pool, err := postgres.NewPool(ctx, postgres.PoolOptions{
 		DSN:            cfg.Postgres.DSN,
 		MaxConns:       2,
-		TimeZone:       cfg.TimeZone,
+		Location:       cfg.Location,
 		ConnectTimeout: connectTimeout,
 	})
 	if err != nil {

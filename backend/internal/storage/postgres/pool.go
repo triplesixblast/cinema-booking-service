@@ -5,13 +5,14 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type PoolOptions struct {
 	DSN            string
 	MaxConns       int32
-	TimeZone       string
+	Location       *time.Location
 	ConnectTimeout time.Duration
 }
 
@@ -23,8 +24,12 @@ func NewPool(ctx context.Context, opts PoolOptions) (*pgxpool.Pool, error) {
 		return nil, fmt.Errorf("parse postgres dsn: %w", err)
 	}
 	cfg.MaxConns = opts.MaxConns
-	cfg.ConnConfig.RuntimeParams["timezone"] = opts.TimeZone
+	cfg.ConnConfig.RuntimeParams["timezone"] = opts.Location.String()
 	cfg.ConnConfig.RuntimeParams["application_name"] = applicationName
+	cfg.AfterConnect = func(_ context.Context, conn *pgx.Conn) error {
+		registerTimeCodecs(conn.TypeMap(), opts.Location)
+		return nil
+	}
 
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {

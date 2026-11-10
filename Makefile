@@ -12,10 +12,15 @@ GOLANGCI = docker run --rm --user $(shell id -u):$(shell id -g) \
 	-e GOLANGCI_LINT_CACHE=/app/.cache/golangci-lint \
 	golangci/golangci-lint:$(GOLANGCI_VERSION) golangci-lint
 
+SQLC_VERSION ?= 1.31.1
+SQLC = docker run --rm --user $(shell id -u):$(shell id -g) \
+	-v $(CURDIR)/$(BACKEND):/src:z -w /src -e HOME=/tmp \
+	sqlc/sqlc:$(SQLC_VERSION)
+
 # переменные из .env, но заданные в командной строке важнее
 LOAD_ENV = saved="$$(export -p)"; set -a; [ -f .env ] && . ./.env; set +a; eval "$$saved"
 
-.PHONY: help up down reset logs run build migrate migrate-down migrate-status seed test cover lint fmt docker-build
+.PHONY: help up down reset logs run build migrate migrate-down migrate-status seed sqlc test cover lint fmt docker-build
 
 help: ## список команд
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
@@ -51,6 +56,9 @@ migrate-status: build ## какие миграции применены
 
 seed: build ## загрузить тестовые данные, на заполненной базе ничего не делает
 	@$(LOAD_ENV); ./$(BACKEND)/bin/migrate seed
+
+sqlc: ## сгенерировать Go-код из запросов backend/queries
+	$(SQLC) generate
 
 test: ## unit-тесты с детектором гонок
 	cd $(BACKEND) && go test -race -count=1 ./...

@@ -4,12 +4,12 @@ CREATE TYPE order_status  AS ENUM ('pending', 'paid', 'cancelled', 'refunded');
 CREATE TYPE ticket_status AS ENUM ('active', 'refunded');
 
 CREATE TABLE genres (
-    id   SERIAL PRIMARY KEY,
+    id   INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     name VARCHAR(50) NOT NULL UNIQUE
 );
 
 CREATE TABLE movies (
-    id           SERIAL PRIMARY KEY,
+    id           INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     title        VARCHAR(200) NOT NULL,
     duration_min INT          NOT NULL CHECK (duration_min BETWEEN 1 AND 400),
     age_rating   VARCHAR(3)   NOT NULL CHECK (age_rating IN ('0+','6+','12+','16+','18+')),
@@ -24,13 +24,13 @@ CREATE TABLE movie_genres (
 );
 
 CREATE TABLE halls (
-    id        SERIAL PRIMARY KEY,
+    id        INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     name      VARCHAR(50) NOT NULL UNIQUE,
     hall_type VARCHAR(10) NOT NULL DEFAULT '2D' CHECK (hall_type IN ('2D','3D','IMAX'))
 );
 
 CREATE TABLE seats (
-    id        SERIAL PRIMARY KEY,
+    id        INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     hall_id   INT       NOT NULL REFERENCES halls(id) ON DELETE CASCADE,
     row_num   INT       NOT NULL CHECK (row_num > 0),
     seat_num  INT       NOT NULL CHECK (seat_num > 0),
@@ -44,7 +44,7 @@ CREATE TABLE seat_price_coef (
 );
 
 CREATE TABLE sessions (
-    id         SERIAL PRIMARY KEY,
+    id         INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     movie_id   INT           NOT NULL REFERENCES movies(id),
     hall_id    INT           NOT NULL REFERENCES halls(id),
     starts_at  TIMESTAMP     NOT NULL,
@@ -52,7 +52,7 @@ CREATE TABLE sessions (
 );
 
 CREATE TABLE customers (
-    id         SERIAL PRIMARY KEY,
+    id         INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     full_name  VARCHAR(150) NOT NULL,
     email      VARCHAR(150) NOT NULL UNIQUE CHECK (email LIKE '%@%'),
     phone      VARCHAR(20),
@@ -60,7 +60,7 @@ CREATE TABLE customers (
 );
 
 CREATE TABLE orders (
-    id          SERIAL PRIMARY KEY,
+    id          INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     customer_id INT          NOT NULL REFERENCES customers(id),
     created_at  TIMESTAMP    NOT NULL DEFAULT now(),
     status      order_status NOT NULL DEFAULT 'pending',
@@ -68,7 +68,7 @@ CREATE TABLE orders (
 );
 
 CREATE TABLE tickets (
-    id         SERIAL PRIMARY KEY,
+    id         INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     order_id   INT           NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
     session_id INT           NOT NULL REFERENCES sessions(id),
     seat_id    INT           NOT NULL REFERENCES seats(id),
@@ -85,7 +85,7 @@ CREATE INDEX idx_tickets_session   ON tickets (session_id);
 CREATE INDEX idx_orders_customer   ON orders (customer_id);
 
 CREATE TABLE session_price_log (
-    id         SERIAL PRIMARY KEY,
+    id         INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     session_id INT          NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
     old_price  NUMERIC(8,2) NOT NULL,
     new_price  NUMERIC(8,2) NOT NULL,

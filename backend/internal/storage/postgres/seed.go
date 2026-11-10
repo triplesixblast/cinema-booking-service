@@ -16,8 +16,6 @@ import (
 var ErrSchemaNotMigrated = errors.New("database schema is not migrated, run migrations first")
 
 const (
-	codeUndefinedTable = "42P01"
-
 	// второй одновременный запуск ждёт первого и видит уже заполненную базу
 	seedLockQuery = `SELECT pg_advisory_xact_lock(hashtext('cinema:seed'))`
 

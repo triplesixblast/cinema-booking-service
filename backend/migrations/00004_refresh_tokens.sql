@@ -1,6 +1,6 @@
 -- +goose Up
 CREATE TABLE refresh_tokens (
-    id          BIGSERIAL   PRIMARY KEY,
+    id          BIGINT      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     customer_id INT         NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
     token_hash  BYTEA       NOT NULL UNIQUE,
     expires_at  TIMESTAMPTZ NOT NULL,
