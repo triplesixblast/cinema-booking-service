@@ -114,7 +114,7 @@ func (s *Service) Register(ctx context.Context, in RegisterInput) (Result, error
 	err = s.tx.WithTx(ctx, func(ctx context.Context) error {
 		c, err := s.customers.Create(ctx, domain.Customer{
 			FullName:     strings.TrimSpace(in.FullName),
-			Email:        normalizeEmail(in.Email),
+			Email:        domain.NormalizeEmail(in.Email),
 			Phone:        in.Phone,
 			PasswordHash: string(hash),
 			Role:         domain.RoleCustomer,
@@ -132,7 +132,7 @@ func (s *Service) Register(ctx context.Context, in RegisterInput) (Result, error
 }
 
 func (s *Service) Login(ctx context.Context, email, password string) (Result, error) {
-	c, err := s.customers.ByEmail(ctx, normalizeEmail(email))
+	c, err := s.customers.ByEmail(ctx, domain.NormalizeEmail(email))
 	if errors.Is(err, domain.ErrNotFound) {
 		_ = bcrypt.CompareHashAndPassword(s.dummyHash, []byte(password))
 		return Result{}, domain.ErrInvalidCredentials
@@ -270,8 +270,4 @@ func (s *Service) issue(ctx context.Context, c domain.Customer) (Result, error) 
 func hashToken(token string) []byte {
 	sum := sha256.Sum256([]byte(token))
 	return sum[:]
-}
-
-func normalizeEmail(email string) string {
-	return strings.ToLower(strings.TrimSpace(email))
 }

@@ -31,6 +31,7 @@ func TestResolveDomainError(t *testing.T) {
 		{domain.ErrTokenExpired, http.StatusUnauthorized, "token_expired"},
 		{domain.ErrUnauthenticated, http.StatusUnauthorized, "unauthorized"},
 		{domain.ErrForbidden, http.StatusForbidden, "forbidden"},
+		{domain.ErrSelfAction, http.StatusForbidden, "self_action_forbidden"},
 	}
 	assert.Len(t, tests, len(domainErrors), "у каждой доменной ошибки из таблицы есть проверка")
 

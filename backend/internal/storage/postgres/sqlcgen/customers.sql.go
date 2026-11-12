@@ -7,7 +7,24 @@ package sqlcgen
 
 import (
 	"context"
+	"time"
 )
+
+const countCustomers = `-- name: CountCustomers :one
+SELECT count(*)
+  FROM customers
+ WHERE $1::text IS NULL
+    OR full_name ILIKE $1
+    OR email     ILIKE $1
+    OR phone     ILIKE $1
+`
+
+func (q *Queries) CountCustomers(ctx context.Context, pattern *string) (int64, error) {
+	row := q.db.QueryRow(ctx, countCustomers, pattern)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
 
 const createCustomer = `-- name: CreateCustomer :one
 INSERT INTO customers (full_name, email, phone, password_hash, role)
@@ -44,6 +61,19 @@ func (q *Queries) CreateCustomer(ctx context.Context, arg CreateCustomerParams) 
 	return i, err
 }
 
+const deleteCustomer = `-- name: DeleteCustomer :execrows
+DELETE FROM customers
+ WHERE id = $1
+`
+
+func (q *Queries) DeleteCustomer(ctx context.Context, id int32) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteCustomer, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const getCustomerByEmail = `-- name: GetCustomerByEmail :one
 SELECT id, full_name, email, phone, created_at, password_hash, role
   FROM customers
@@ -73,6 +103,101 @@ SELECT id, full_name, email, phone, created_at, password_hash, role
 
 func (q *Queries) GetCustomerByID(ctx context.Context, id int32) (Customer, error) {
 	row := q.db.QueryRow(ctx, getCustomerByID, id)
+	var i Customer
+	err := row.Scan(
+		&i.ID,
+		&i.FullName,
+		&i.Email,
+		&i.Phone,
+		&i.CreatedAt,
+		&i.PasswordHash,
+		&i.Role,
+	)
+	return i, err
+}
+
+const listCustomers = `-- name: ListCustomers :many
+SELECT id, full_name, email, phone, created_at, role,
+       count(*) OVER () AS total
+  FROM customers
+ WHERE $1::text IS NULL
+    OR full_name ILIKE $1
+    OR email     ILIKE $1
+    OR phone     ILIKE $1
+ ORDER BY id
+ LIMIT $3 OFFSET $2
+`
+
+type ListCustomersParams struct {
+	Pattern   *string
+	RowOffset int32
+	RowLimit  int32
+}
+
+type ListCustomersRow struct {
+	ID        int32
+	FullName  string
+	Email     string
+	Phone     *string
+	CreatedAt time.Time
+	Role      string
+	Total     int64
+}
+
+func (q *Queries) ListCustomers(ctx context.Context, arg ListCustomersParams) ([]ListCustomersRow, error) {
+	rows, err := q.db.Query(ctx, listCustomers, arg.Pattern, arg.RowOffset, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListCustomersRow{}
+	for rows.Next() {
+		var i ListCustomersRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.FullName,
+			&i.Email,
+			&i.Phone,
+			&i.CreatedAt,
+			&i.Role,
+			&i.Total,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const updateCustomer = `-- name: UpdateCustomer :one
+UPDATE customers
+   SET full_name = $1,
+       email     = $2,
+       phone     = $3,
+       role      = $4
+ WHERE id = $5
+RETURNING id, full_name, email, phone, created_at, password_hash, role
+`
+
+type UpdateCustomerParams struct {
+	FullName string
+	Email    string
+	Phone    *string
+	Role     string
+	ID       int32
+}
+
+func (q *Queries) UpdateCustomer(ctx context.Context, arg UpdateCustomerParams) (Customer, error) {
+	row := q.db.QueryRow(ctx, updateCustomer,
+		arg.FullName,
+		arg.Email,
+		arg.Phone,
+		arg.Role,
+		arg.ID,
+	)
 	var i Customer
 	err := row.Scan(
 		&i.ID,

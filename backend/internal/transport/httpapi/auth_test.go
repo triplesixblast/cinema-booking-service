@@ -171,6 +171,7 @@ func TestRegisterValidation(t *testing.T) {
 		{"short password", `{"full_name":"И","email":"i@mail.ru","password":"1234567"}`, []string{"password"}},
 		{"password over 72 bytes", `{"full_name":"И","email":"i@mail.ru","password":"` + strings.Repeat("я", 37) + `"}`, []string{"password"}},
 		{"bad phone", `{"full_name":"И","email":"i@mail.ru","password":"password1","phone":"8 900 111"}`, []string{"phone"}},
+		{"phone without plus", `{"full_name":"И","email":"i@mail.ru","password":"password1","phone":"89001112233"}`, []string{"phone"}},
 		{"long name", `{"full_name":"` + strings.Repeat("я", 151) + `","email":"i@mail.ru","password":"password1"}`, []string{"full_name"}},
 	}
 	for _, tt := range tests {

@@ -23,4 +23,6 @@ var (
 	ErrUnauthenticated    = errors.New("authentication required")
 	ErrTokenExpired       = errors.New("access token expired")
 	ErrForbidden          = errors.New("access denied")
+
+	ErrSelfAction = errors.New("admin cannot delete or demote own account")
 )

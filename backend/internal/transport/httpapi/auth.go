@@ -34,7 +34,7 @@ type AuthService interface {
 type registerRequest struct {
 	FullName string `json:"full_name" validate:"required,max=150"`
 	Email    string `json:"email"     validate:"required,email,max=150"`
-	Phone    string `json:"phone"     validate:"omitempty,e164"`
+	Phone    string `json:"phone"     validate:"omitempty,phone"`
 	Password string `json:"password"  validate:"required,min=8,maxbytes=72"`
 }
 

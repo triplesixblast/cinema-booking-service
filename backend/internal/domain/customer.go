@@ -1,6 +1,9 @@
 package domain
 
-import "time"
+import (
+	"strings"
+	"time"
+)
 
 type Role string
 
@@ -21,4 +24,8 @@ type Customer struct {
 	PasswordHash string
 	Role         Role
 	CreatedAt    time.Time
+}
+
+func NormalizeEmail(email string) string {
+	return strings.ToLower(strings.TrimSpace(email))
 }

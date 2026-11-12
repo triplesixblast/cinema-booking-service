@@ -12,6 +12,8 @@ import (
 
 	"github.com/labstack/echo/v5"
 	"github.com/labstack/echo/v5/middleware"
+
+	"github.com/triplesixblast/cinema-booking-service/backend/internal/domain"
 )
 
 const (
@@ -30,8 +32,9 @@ type Config struct {
 }
 
 type Deps struct {
-	Checks map[string]Checker
-	Auth   AuthService
+	Checks  map[string]Checker
+	Auth    AuthService
+	Catalog CatalogService
 }
 
 type Server struct {
@@ -76,6 +79,9 @@ func NewServer(cfg Config, log *slog.Logger, deps Deps) *Server {
 	api.POST("/auth/refresh", ah.refresh)
 	api.POST("/auth/logout", ah.logout)
 	api.GET("/me", ah.me, authenticate(deps.Auth))
+
+	ch := &catalogHandler{catalog: deps.Catalog}
+	ch.routes(api, authenticate(deps.Auth), requireRole(domain.RoleAdmin))
 
 	s.srv = &http.Server{
 		Addr:              cfg.Addr,

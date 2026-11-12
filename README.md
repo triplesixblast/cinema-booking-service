@@ -84,6 +84,37 @@ curl -s -b cookies.txt -c cookies.txt -X POST localhost:8080/api/v1/auth/refresh
 curl -s -b cookies.txt -X POST localhost:8080/api/v1/auth/logout
 ```
 
+## Каталог
+
+Фильмы, жанры и залы может читать любой, создавать, менять и удалять — только администратор.
+Список клиентов и их редактирование доступны только администратору.
+
+| Ресурс | Маршруты |
+|--------|----------|
+| Фильмы | `GET /api/v1/movies?q=&limit=&offset=`, `GET /movies/:id`, `POST /movies`, `PUT /movies/:id`, `DELETE /movies/:id` |
+| Жанры | `GET /api/v1/genres`, `GET /genres/:id`, `POST /genres`, `PUT /genres/:id`, `DELETE /genres/:id` |
+| Залы | `GET /api/v1/halls`, `GET /halls/:id`, `POST /halls`, `PUT /halls/:id`, `DELETE /halls/:id` |
+| Клиенты | `GET /api/v1/customers?q=&limit=&offset=`, `GET /customers/:id`, `PUT /customers/:id`, `DELETE /customers/:id` |
+
+Списки фильмов и клиентов отдаются страницами: `{"items": [...], "total": 41, "limit": 20, "offset": 0}`,
+по умолчанию по 20 записей, не больше 100. `q` ищет по вхождению без учёта регистра: у фильмов
+в названии, у клиентов в имени, email и телефоне.
+
+Зал создаётся сразу с местами, ряды перечисляются по порядку:
+
+```bash
+curl -s localhost:8080/api/v1/halls -H "Authorization: Bearer <токен администратора>" \
+     -H 'Content-Type: application/json' \
+     -d '{"name":"Зал 4","hall_type":"3D","rows":[{"seats":12,"seat_type":"standard"},{"seats":6,"seat_type":"sofa"}]}'
+```
+
+Потом у зала можно поменять только название и тип: на места ссылаются проданные билеты.
+Удалить фильм или зал, у которых есть сеансы, нельзя, и клиента с заказами тоже. Увеличить
+длительность фильма нельзя, если его будущие сеансы из-за этого наложатся на соседние.
+Администратор не может удалить себя или снять с себя роль.
+
+## Ошибки
+
 Ошибки API приходят в одном формате, `code` не меняется и подходит для обработки на фронтенде:
 
 ```json

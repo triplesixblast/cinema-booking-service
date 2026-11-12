@@ -49,6 +49,7 @@ var domainErrors = []struct {
 	{domain.ErrTokenExpired, apiError{status: http.StatusUnauthorized, code: "token_expired", message: "Срок действия входа истёк"}},
 	{domain.ErrUnauthenticated, apiError{status: http.StatusUnauthorized, code: "unauthorized", message: "Требуется вход в систему"}},
 	{domain.ErrForbidden, apiError{status: http.StatusForbidden, code: "forbidden", message: "Недостаточно прав"}},
+	{domain.ErrSelfAction, apiError{status: http.StatusForbidden, code: "self_action_forbidden", message: "Нельзя удалить свою учётную запись или снять с себя роль администратора"}},
 }
 
 func resolveError(err error) apiError {
