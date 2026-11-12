@@ -9,6 +9,10 @@ const (
 	RoleAdmin    Role = "admin"
 )
 
+func (r Role) Valid() bool {
+	return r == RoleCustomer || r == RoleAdmin
+}
+
 type Customer struct {
 	ID           int32
 	FullName     string

@@ -36,7 +36,7 @@ func testConfig() Config {
 func newTestServer(t *testing.T, cfg Config, checks map[string]Checker) (*Server, *bytes.Buffer) {
 	t.Helper()
 	var logs bytes.Buffer
-	return NewServer(cfg, logging.New(&logs, slog.LevelDebug), checks), &logs
+	return NewServer(cfg, logging.New(&logs, slog.LevelDebug), Deps{Checks: checks}), &logs
 }
 
 func do(t *testing.T, s *Server, method, target string, header http.Header) *httptest.ResponseRecorder {

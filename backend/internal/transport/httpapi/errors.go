@@ -7,6 +7,8 @@ import (
 	"net/http"
 
 	"github.com/labstack/echo/v5"
+
+	"github.com/triplesixblast/cinema-booking-service/backend/internal/domain"
 )
 
 const statusClientClosedRequest = 499
@@ -16,22 +18,53 @@ type errorBody struct {
 }
 
 type errorPayload struct {
-	Code    string `json:"code"`
-	Message string `json:"message"`
+	Code    string            `json:"code"`
+	Message string            `json:"message"`
+	Fields  map[string]string `json:"fields,omitempty"`
 }
 
 type apiError struct {
 	status  int
 	code    string
 	message string
+	fields  map[string]string
+}
+
+var domainErrors = []struct {
+	err error
+	api apiError
+}{
+	{domain.ErrNotFound, apiError{status: http.StatusNotFound, code: "not_found", message: "Ресурс не найден"}},
+	{domain.ErrInvalidInput, apiError{status: http.StatusBadRequest, code: "invalid_input", message: "Некорректные данные"}},
+	{domain.ErrAlreadyExists, apiError{status: http.StatusConflict, code: "already_exists", message: "Такая запись уже есть"}},
+	{domain.ErrHasDependents, apiError{status: http.StatusConflict, code: "has_dependents", message: "Запись используется в других данных, удалить её нельзя"}},
+	{domain.ErrEmailTaken, apiError{status: http.StatusConflict, code: "email_taken", message: "Пользователь с таким email уже зарегистрирован"}},
+	{domain.ErrSessionOverlap, apiError{status: http.StatusConflict, code: "session_overlap", message: "Сеанс пересекается с другим сеансом в этом зале"}},
+	{domain.ErrSessionStarted, apiError{status: http.StatusBadRequest, code: "session_started", message: "Сеанс уже начался, продажа закрыта"}},
+	{domain.ErrSeatTaken, apiError{status: http.StatusConflict, code: "seat_taken", message: "Место уже продано"}},
+	{domain.ErrSeatNotInHall, apiError{status: http.StatusBadRequest, code: "seat_not_in_hall", message: "Место не относится к залу сеанса"}},
+	{domain.ErrRefundTooLate, apiError{status: http.StatusBadRequest, code: "refund_too_late", message: "Вернуть билеты можно не позже чем за час до начала сеанса"}},
+	{domain.ErrOrderNotRefundable, apiError{status: http.StatusConflict, code: "order_not_refundable", message: "Заказ не оплачен или уже возвращён"}},
+	{domain.ErrInvalidCredentials, apiError{status: http.StatusUnauthorized, code: "invalid_credentials", message: "Неверный email или пароль"}},
+	{domain.ErrTokenExpired, apiError{status: http.StatusUnauthorized, code: "token_expired", message: "Срок действия входа истёк"}},
+	{domain.ErrUnauthenticated, apiError{status: http.StatusUnauthorized, code: "unauthorized", message: "Требуется вход в систему"}},
+	{domain.ErrForbidden, apiError{status: http.StatusForbidden, code: "forbidden", message: "Недостаточно прав"}},
 }
 
 func resolveError(err error) apiError {
 	switch {
 	case errors.Is(err, context.DeadlineExceeded):
-		return apiError{http.StatusServiceUnavailable, "timeout", "Сервер не успел обработать запрос, попробуйте ещё раз"}
+		return apiError{status: http.StatusServiceUnavailable, code: "timeout", message: "Сервер не успел обработать запрос, попробуйте ещё раз"}
 	case errors.Is(err, context.Canceled):
-		return apiError{statusClientClosedRequest, "request_canceled", "Запрос отменён"}
+		return apiError{status: statusClientClosedRequest, code: "request_canceled", message: "Запрос отменён"}
+	}
+	if ve, ok := errors.AsType[*validationError](err); ok {
+		return apiError{status: http.StatusBadRequest, code: "validation_failed", message: "Проверьте введённые данные", fields: ve.fields}
+	}
+	for _, d := range domainErrors {
+		if errors.Is(err, d.err) {
+			return d.api
+		}
 	}
 	return fromStatus(echo.StatusCode(err))
 }
@@ -39,25 +72,25 @@ func resolveError(err error) apiError {
 func fromStatus(status int) apiError {
 	switch status {
 	case http.StatusBadRequest:
-		return apiError{status, "bad_request", "Некорректный запрос"}
+		return apiError{status: status, code: "bad_request", message: "Некорректный запрос"}
 	case http.StatusUnauthorized:
-		return apiError{status, "unauthorized", "Требуется вход в систему"}
+		return apiError{status: status, code: "unauthorized", message: "Требуется вход в систему"}
 	case http.StatusForbidden:
-		return apiError{status, "forbidden", "Недостаточно прав"}
+		return apiError{status: status, code: "forbidden", message: "Недостаточно прав"}
 	case http.StatusNotFound:
-		return apiError{status, "not_found", "Ресурс не найден"}
+		return apiError{status: status, code: "not_found", message: "Ресурс не найден"}
 	case http.StatusMethodNotAllowed:
-		return apiError{status, "method_not_allowed", "Метод не поддерживается"}
+		return apiError{status: status, code: "method_not_allowed", message: "Метод не поддерживается"}
 	case http.StatusRequestEntityTooLarge:
-		return apiError{status, "payload_too_large", "Слишком большой запрос"}
+		return apiError{status: status, code: "payload_too_large", message: "Слишком большой запрос"}
 	case http.StatusUnsupportedMediaType:
-		return apiError{status, "unsupported_media_type", "Неподдерживаемый формат данных"}
+		return apiError{status: status, code: "unsupported_media_type", message: "Неподдерживаемый формат данных"}
 	case http.StatusTooManyRequests:
-		return apiError{status, "too_many_requests", "Слишком много запросов, попробуйте позже"}
+		return apiError{status: status, code: "too_many_requests", message: "Слишком много запросов, попробуйте позже"}
 	case http.StatusServiceUnavailable:
-		return apiError{status, "service_unavailable", "Сервис временно недоступен"}
+		return apiError{status: status, code: "service_unavailable", message: "Сервис временно недоступен"}
 	default:
-		return apiError{http.StatusInternalServerError, "internal", "Внутренняя ошибка сервера"}
+		return apiError{status: http.StatusInternalServerError, code: "internal", message: "Внутренняя ошибка сервера"}
 	}
 }
 
@@ -72,12 +105,15 @@ func errorHandler(log *slog.Logger) echo.HTTPErrorHandler {
 		if ae.status >= http.StatusInternalServerError {
 			log.ErrorContext(ctx, "request failed", slog.Int("status", ae.status), slog.Any("error", err))
 		}
+		if ae.status == http.StatusUnauthorized {
+			c.Response().Header().Set(echo.HeaderWWWAuthenticate, `Bearer realm="cinema"`)
+		}
 
 		var writeErr error
 		if c.Request().Method == http.MethodHead {
 			writeErr = c.NoContent(ae.status)
 		} else {
-			writeErr = c.JSON(ae.status, errorBody{Error: errorPayload{Code: ae.code, Message: ae.message}})
+			writeErr = c.JSON(ae.status, errorBody{Error: errorPayload{Code: ae.code, Message: ae.message, Fields: ae.fields}})
 		}
 		if writeErr != nil {
 			log.WarnContext(ctx, "write error response", slog.Any("error", writeErr))

@@ -18,4 +18,9 @@ var (
 
 	ErrRefundTooLate      = errors.New("less than an hour before the session")
 	ErrOrderNotRefundable = errors.New("order is not paid or already refunded")
+
+	ErrInvalidCredentials = errors.New("invalid email or password")
+	ErrUnauthenticated    = errors.New("authentication required")
+	ErrTokenExpired       = errors.New("access token expired")
+	ErrForbidden          = errors.New("access denied")
 )

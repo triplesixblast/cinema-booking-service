@@ -2,6 +2,7 @@ package config
 
 import (
 	"log/slog"
+	"maps"
 	"testing"
 	"time"
 
@@ -10,14 +11,24 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-const testDSN = "postgres://cinema:cinema@localhost:5432/cinema?sslmode=disable"
+const (
+	testDSN    = "postgres://cinema:cinema@localhost:5432/cinema?sslmode=disable"
+	testSecret = "test-secret-test-secret-test-secret"
+)
+
+// validVars — минимальный рабочий набор переменных с подменой отдельных значений
+func validVars(overrides map[string]string) map[string]string {
+	vars := map[string]string{"PG_DSN": testDSN, "AUTH_JWT_SECRET": testSecret}
+	maps.Copy(vars, overrides)
+	return vars
+}
 
 func parseFrom(vars map[string]string) (Config, error) {
 	return parse(env.Options{Environment: vars})
 }
 
 func TestParseDefaults(t *testing.T) {
-	cfg, err := parseFrom(map[string]string{"PG_DSN": testDSN})
+	cfg, err := parseFrom(validVars(nil))
 	require.NoError(t, err)
 
 	assert.Equal(t, EnvDev, cfg.Env)
@@ -31,10 +42,13 @@ func TestParseDefaults(t *testing.T) {
 	assert.Equal(t, "localhost:6379", cfg.Redis.Addr)
 	require.NotNil(t, cfg.Location)
 	assert.Equal(t, "Europe/Moscow", cfg.Location.String())
+	assert.Equal(t, testSecret, cfg.Auth.JWTSecret)
+	assert.Equal(t, 15*time.Minute, cfg.Auth.AccessTTL)
+	assert.Equal(t, 30*24*time.Hour, cfg.Auth.RefreshTTL)
 }
 
 func TestParseOverrides(t *testing.T) {
-	cfg, err := parseFrom(map[string]string{
+	cfg, err := parseFrom(validVars(map[string]string{
 		"APP_ENV":           "prod",
 		"LOG_LEVEL":         "debug",
 		"MIGRATE_ON_START":  "true",
@@ -42,7 +56,9 @@ func TestParseOverrides(t *testing.T) {
 		"PG_MAX_CONNS":      "25",
 		"HTTP_CORS_ORIGINS": "http://localhost:5173,http://localhost:3000",
 		"REDIS_TIMEOUT":     "500ms",
-	})
+		"AUTH_ACCESS_TTL":   "5m",
+		"AUTH_REFRESH_TTL":  "24h",
+	}))
 	require.NoError(t, err)
 
 	assert.False(t, cfg.IsDev())
@@ -51,6 +67,8 @@ func TestParseOverrides(t *testing.T) {
 	assert.Equal(t, int32(25), cfg.Postgres.MaxConns)
 	assert.Equal(t, []string{"http://localhost:5173", "http://localhost:3000"}, cfg.HTTP.CORSOrigins)
 	assert.Equal(t, 500*time.Millisecond, cfg.Redis.Timeout)
+	assert.Equal(t, 5*time.Minute, cfg.Auth.AccessTTL)
+	assert.Equal(t, 24*time.Hour, cfg.Auth.RefreshTTL)
 }
 
 func TestParseInvalid(t *testing.T) {
@@ -58,15 +76,18 @@ func TestParseInvalid(t *testing.T) {
 		name string
 		vars map[string]string
 	}{
-		{"missing dsn", map[string]string{}},
-		{"unknown env", map[string]string{"PG_DSN": testDSN, "APP_ENV": "staging"}},
-		{"bad log level", map[string]string{"PG_DSN": testDSN, "LOG_LEVEL": "verbose"}},
-		{"zero timeout", map[string]string{"PG_DSN": testDSN, "HTTP_REQUEST_TIMEOUT": "0s"}},
-		{"too many conns", map[string]string{"PG_DSN": testDSN, "PG_MAX_CONNS": "1000"}},
-		{"redis addr without port", map[string]string{"PG_DSN": testDSN, "REDIS_ADDR": "localhost"}},
-		{"cors wildcard", map[string]string{"PG_DSN": testDSN, "HTTP_CORS_ORIGINS": "*"}},
-		{"cors not url", map[string]string{"PG_DSN": testDSN, "HTTP_CORS_ORIGINS": "localhost"}},
-		{"unknown timezone", map[string]string{"PG_DSN": testDSN, "APP_TIMEZONE": "Mars/Olympus"}},
+		{"missing dsn", map[string]string{"AUTH_JWT_SECRET": testSecret}},
+		{"missing jwt secret", map[string]string{"PG_DSN": testDSN}},
+		{"short jwt secret", validVars(map[string]string{"AUTH_JWT_SECRET": "short"})},
+		{"refresh ttl shorter than access", validVars(map[string]string{"AUTH_ACCESS_TTL": "1h", "AUTH_REFRESH_TTL": "30m"})},
+		{"unknown env", validVars(map[string]string{"APP_ENV": "staging"})},
+		{"bad log level", validVars(map[string]string{"LOG_LEVEL": "verbose"})},
+		{"zero timeout", validVars(map[string]string{"HTTP_REQUEST_TIMEOUT": "0s"})},
+		{"too many conns", validVars(map[string]string{"PG_MAX_CONNS": "1000"})},
+		{"redis addr without port", validVars(map[string]string{"REDIS_ADDR": "localhost"})},
+		{"cors wildcard", validVars(map[string]string{"HTTP_CORS_ORIGINS": "*"})},
+		{"cors not url", validVars(map[string]string{"HTTP_CORS_ORIGINS": "localhost"})},
+		{"unknown timezone", validVars(map[string]string{"APP_TIMEZONE": "Mars/Olympus"})},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

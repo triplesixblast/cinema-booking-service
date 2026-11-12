@@ -15,6 +15,7 @@ import (
 
 	"github.com/triplesixblast/cinema-booking-service/backend/internal/config"
 	"github.com/triplesixblast/cinema-booking-service/backend/internal/logging"
+	"github.com/triplesixblast/cinema-booking-service/backend/internal/service/auth"
 	"github.com/triplesixblast/cinema-booking-service/backend/internal/storage/postgres"
 	"github.com/triplesixblast/cinema-booking-service/backend/internal/storage/redis"
 	"github.com/triplesixblast/cinema-booking-service/backend/internal/transport/httpapi"
@@ -71,6 +72,16 @@ func run() error {
 		}
 	}()
 
+	db := postgres.NewDB(pool)
+	authService, err := auth.NewService(postgres.NewCustomers(db), postgres.NewRefreshTokens(db), db, auth.Options{
+		Secret:     []byte(cfg.Auth.JWTSecret),
+		AccessTTL:  cfg.Auth.AccessTTL,
+		RefreshTTL: cfg.Auth.RefreshTTL,
+	}, log)
+	if err != nil {
+		return err
+	}
+
 	srv := httpapi.NewServer(httpapi.Config{
 		Addr:              cfg.HTTP.Addr,
 		ReadHeaderTimeout: cfg.HTTP.ReadHeaderTimeout,
@@ -79,9 +90,12 @@ func run() error {
 		RequestTimeout:    cfg.HTTP.RequestTimeout,
 		ShutdownTimeout:   cfg.HTTP.ShutdownTimeout,
 		CORSOrigins:       cfg.HTTP.CORSOrigins,
-	}, log, map[string]httpapi.Checker{
-		"postgres": httpapi.CheckFunc(pool.Ping),
-		"redis":    httpapi.CheckFunc(func(ctx context.Context) error { return rdb.Ping(ctx).Err() }),
+	}, log, httpapi.Deps{
+		Checks: map[string]httpapi.Checker{
+			"postgres": httpapi.CheckFunc(pool.Ping),
+			"redis":    httpapi.CheckFunc(func(ctx context.Context) error { return rdb.Ping(ctx).Err() }),
+		},
+		Auth: authService,
 	})
 
 	log.Info("starting cinema server", slog.String("env", cfg.Env), slog.String("timezone", cfg.TimeZone))

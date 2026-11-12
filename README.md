@@ -60,3 +60,33 @@ make run           # бэкенд на localhost:8080
 PostgreSQL доступен на `localhost:5432` (пользователь и пароль `cinema`), Redis — на `localhost:6379`.
 Проверить, что бэкенд готов: `curl localhost:8080/readyz`.
 Пересоздать окружение с нуля: `make reset`, затем снова `make migrate` и `make seed`.
+
+## Авторизация
+
+Вход по email и паролю (`POST /api/v1/auth/login`) выдаёт два токена:
+
+- **access** — JWT на 15 минут. Фронтенд хранит его в памяти и передаёт в заголовке
+  `Authorization: Bearer <токен>`. Сервер проверяет подпись и срок и в базу за ним не ходит.
+- **refresh** — случайная строка на 30 дней в cookie с флагами `HttpOnly`, `Secure` и
+  `SameSite=Strict`: JavaScript её не видит, и браузер отправляет её только по HTTPS (или на
+  localhost) и только на `/api/v1/auth/*`. В базе хранится только sha256 токена.
+
+`POST /api/v1/auth/refresh` меняет refresh-токен на новую пару, старый при этом отзывается.
+Если кто-то предъявит уже отозванный токен, значит, его скопировали: сервер отзывает все токены
+клиента, и войти заново придётся и клиенту, и тому, кто токен украл. Повтор в первые 10 секунд
+после обмена считается гонкой двух вкладок и сессии не сбрасывает.
+
+```bash
+curl -si -c cookies.txt localhost:8080/api/v1/auth/login \
+     -H 'Content-Type: application/json' -d '{"email":"ivanov@mail.ru","password":"password"}'
+curl -s localhost:8080/api/v1/me -H "Authorization: Bearer <access_token из ответа>"
+curl -s -b cookies.txt -c cookies.txt -X POST localhost:8080/api/v1/auth/refresh
+curl -s -b cookies.txt -X POST localhost:8080/api/v1/auth/logout
+```
+
+Ошибки API приходят в одном формате, `code` не меняется и подходит для обработки на фронтенде:
+
+```json
+{"error": {"code": "validation_failed", "message": "Проверьте введённые данные",
+           "fields": {"email": "Некорректный email"}}}
+```

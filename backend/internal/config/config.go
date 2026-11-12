@@ -11,23 +11,22 @@ import (
 	"github.com/go-playground/validator/v10"
 )
 
-// окружения запуска.
 const (
 	EnvDev  = "dev"
 	EnvProd = "prod"
 )
 
-// Config содержит все настройки сервиса
 type Config struct {
 	Env      string     `env:"APP_ENV"      envDefault:"dev"           validate:"oneof=dev prod"`
 	LogLevel slog.Level `env:"LOG_LEVEL"    envDefault:"info"`
 	TimeZone string     `env:"APP_TIMEZONE" envDefault:"Europe/Moscow" validate:"required"`
-	// применять миграции при старте сервера; для dev, в проде их запускают отдельной командой
+
 	MigrateOnStart bool `env:"MIGRATE_ON_START" envDefault:"false"`
 
 	HTTP     HTTP     `envPrefix:"HTTP_"`
 	Postgres Postgres `envPrefix:"PG_"`
 	Redis    Redis    `envPrefix:"REDIS_"`
+	Auth     Auth     `envPrefix:"AUTH_"`
 
 	Location *time.Location `env:"-" validate:"-"`
 }
@@ -52,6 +51,12 @@ type Redis struct {
 	Password string        `env:"PASSWORD"`
 	DB       int           `env:"DB"       envDefault:"0"              validate:"gte=0,lte=15"`
 	Timeout  time.Duration `env:"TIMEOUT"  envDefault:"2s"             validate:"gt=0"`
+}
+
+type Auth struct {
+	JWTSecret  string        `env:"JWT_SECRET,required" validate:"min=32"`
+	AccessTTL  time.Duration `env:"ACCESS_TTL"          envDefault:"15m"  validate:"gt=0"`
+	RefreshTTL time.Duration `env:"REFRESH_TTL"         envDefault:"720h" validate:"gtfield=AccessTTL"`
 }
 
 func Load() (Config, error) {

@@ -14,6 +14,11 @@ import (
 	"github.com/labstack/echo/v5/middleware"
 )
 
+const (
+	apiPrefix    = "/api/v1"
+	maxBodyBytes = 1 << 20
+)
+
 type Config struct {
 	Addr              string
 	ReadHeaderTimeout time.Duration
@@ -22,6 +27,11 @@ type Config struct {
 	RequestTimeout    time.Duration
 	ShutdownTimeout   time.Duration
 	CORSOrigins       []string
+}
+
+type Deps struct {
+	Checks map[string]Checker
+	Auth   AuthService
 }
 
 type Server struct {
@@ -33,16 +43,17 @@ type Server struct {
 	draining atomic.Bool
 }
 
-func NewServer(cfg Config, log *slog.Logger, checks map[string]Checker) *Server {
+func NewServer(cfg Config, log *slog.Logger, deps Deps) *Server {
 	e := echo.New()
 	e.Logger = log
 	e.HTTPErrorHandler = errorHandler(log)
+	e.Validator = newValidator()
 
 	s := &Server{
 		cfg:    cfg,
 		log:    log,
 		echo:   e,
-		checks: checks,
+		checks: deps.Checks,
 	}
 
 	e.Use(
@@ -57,6 +68,14 @@ func NewServer(cfg Config, log *slog.Logger, checks map[string]Checker) *Server 
 
 	e.GET("/healthz", s.healthz)
 	e.GET("/readyz", s.readyz)
+
+	api := e.Group(apiPrefix, middleware.BodyLimit(maxBodyBytes))
+	ah := &authHandler{auth: deps.Auth}
+	api.POST("/auth/register", ah.register)
+	api.POST("/auth/login", ah.login)
+	api.POST("/auth/refresh", ah.refresh)
+	api.POST("/auth/logout", ah.logout)
+	api.GET("/me", ah.me, authenticate(deps.Auth))
 
 	s.srv = &http.Server{
 		Addr:              cfg.Addr,
