@@ -15,12 +15,11 @@ Redis хранит быстрые и временные данные: блоки
 ```
 backend/migrations/00001_schema.sql               типы, таблицы, ограничения, индексы
 backend/migrations/00002_triggers_procedures.sql  триггеры, процедуры, функции, материализованное представление
-backend/migrations/00003_customer_auth.sql        пароль и роль клиента
-backend/migrations/00004_refresh_tokens.sql       refresh-токены
-backend/migrations/00005_error_codes.sql          собственные коды ошибок, запрет повторного возврата
-backend/migrations/00006_movie_revenue_index.sql  уникальный индекс на movie_revenue
-backend/migrations/00007_movie_duration_check.sql запрет удлинять фильм, если его сеансы наложатся на соседние
-backend/migrations/00008_session_tickets_guard.sql запрет переносить сеанс, на который проданы билеты
+backend/migrations/00003_auth.sql                 пароль и роль клиента, refresh-токены
+backend/migrations/00004_error_codes.sql          собственные коды ошибок, запрет повторного возврата
+backend/migrations/00005_movie_revenue_index.sql  уникальный индекс на movie_revenue
+backend/migrations/00006_session_guards.sql       запрет удлинять фильм, если его сеансы наложатся на соседние,
+                                                  и переносить сеанс, на который проданы билеты
 backend/queries/*.sql                             запросы бэкенда, Go-код для них генерирует sqlc (`make sqlc`)
 backend/seed/seed.sql                             тестовые данные
 db/queries.sql                                    примеры запросов: CRUD, соединения, подзапросы, агрегация
@@ -90,7 +89,7 @@ redis/commands.redis                              ключи и сценарии
 ## Коды ошибок
 
 Бизнес-ошибки триггеры и процедуры поднимают с собственным SQLSTATE, и бэкенд различает их по коду,
-не разбирая текст сообщения. В `00002` у всех было `P0001`, поэтому в `00005` функции пересозданы
+не разбирая текст сообщения. В `00002` у всех было `P0001`, поэтому в `00004` функции пересозданы
 через `CREATE OR REPLACE`: логика та же, добавлен только `USING ERRCODE`. Заодно в `refund_order`
 появилась проверка статуса заказа, без которой заказ можно было вернуть дважды.
 

@@ -23,14 +23,14 @@ const (
 	codeNoDataFound         = "P0002"
 )
 
-// коды из миграции 00005_error_codes.sql
+// коды из миграции 00004_error_codes.sql
 const (
 	codeSessionOverlap     = "P0101"
 	codeSessionStarted     = "P0102"
 	codeSeatNotInHall      = "P0103"
 	codeRefundTooLate      = "P0104"
 	codeOrderNotRefundable = "P0105"
-	codeSessionHasTickets  = "P0106" // 00008_session_tickets_guard.sql
+	codeSessionHasTickets  = "P0106" // 00006_session_guards.sql
 )
 
 const (

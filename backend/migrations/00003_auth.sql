@@ -1,4 +1,8 @@
 -- +goose Up
+ALTER TABLE customers
+    ADD COLUMN password_hash TEXT NOT NULL,
+    ADD COLUMN role          TEXT NOT NULL DEFAULT 'customer' CHECK (role IN ('customer', 'admin'));
+
 CREATE TABLE refresh_tokens (
     id          BIGINT      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     customer_id INT         NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
@@ -12,3 +16,7 @@ CREATE INDEX idx_refresh_tokens_customer ON refresh_tokens (customer_id);
 
 -- +goose Down
 DROP TABLE refresh_tokens;
+
+ALTER TABLE customers
+    DROP COLUMN role,
+    DROP COLUMN password_hash;
