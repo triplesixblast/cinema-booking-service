@@ -25,6 +25,8 @@ func TestResolveDomainError(t *testing.T) {
 		{domain.ErrSessionStarted, http.StatusBadRequest, "session_started"},
 		{domain.ErrSessionHasTickets, http.StatusConflict, "session_has_tickets"},
 		{domain.ErrSeatTaken, http.StatusConflict, "seat_taken"},
+		{domain.ErrSeatLocked, http.StatusConflict, "seat_locked"},
+		{domain.ErrTooManyRequests, http.StatusTooManyRequests, "too_many_requests"},
 		{domain.ErrSeatNotInHall, http.StatusBadRequest, "seat_not_in_hall"},
 		{domain.ErrRefundTooLate, http.StatusBadRequest, "refund_too_late"},
 		{domain.ErrOrderNotRefundable, http.StatusConflict, "order_not_refundable"},

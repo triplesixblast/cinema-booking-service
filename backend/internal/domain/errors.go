@@ -1,6 +1,10 @@
 package domain
 
-import "errors"
+import (
+	"errors"
+	"fmt"
+	"time"
+)
 
 var (
 	ErrNotFound      = errors.New("not found")
@@ -15,7 +19,10 @@ var (
 	ErrSessionHasTickets = errors.New("session has sold tickets, only the price can change")
 
 	ErrSeatTaken     = errors.New("seat is already sold")
+	ErrSeatLocked    = errors.New("seat is held by another customer")
 	ErrSeatNotInHall = errors.New("seat does not belong to the session hall")
+
+	ErrTooManyRequests = errors.New("too many requests")
 
 	ErrRefundTooLate      = errors.New("less than an hour before the session")
 	ErrOrderNotRefundable = errors.New("order is not paid or already refunded")
@@ -27,3 +34,27 @@ var (
 
 	ErrSelfAction = errors.New("admin cannot delete or demote own account")
 )
+
+// SeatsUnavailableError говорит, какие из выбранных мест не удалось взять.
+// Err — ErrSeatTaken или ErrSeatLocked
+type SeatsUnavailableError struct {
+	Err     error
+	SeatIDs []int32
+}
+
+func (e *SeatsUnavailableError) Error() string {
+	return fmt.Sprintf("seats %v: %v", e.SeatIDs, e.Err)
+}
+
+func (e *SeatsUnavailableError) Unwrap() error { return e.Err }
+
+// RateLimitError — попытки кончились, следующая будет разрешена через RetryAfter
+type RateLimitError struct {
+	RetryAfter time.Duration
+}
+
+func (e *RateLimitError) Error() string {
+	return fmt.Sprintf("too many requests, retry after %s", e.RetryAfter)
+}
+
+func (e *RateLimitError) Unwrap() error { return ErrTooManyRequests }

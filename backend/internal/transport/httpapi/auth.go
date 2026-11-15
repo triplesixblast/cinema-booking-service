@@ -192,6 +192,19 @@ func authenticate(svc AuthService) echo.MiddlewareFunc {
 	}
 }
 
+// identify пускает гостей, но переданный токен должен быть действующим
+func identify(svc AuthService) echo.MiddlewareFunc {
+	return func(next echo.HandlerFunc) echo.HandlerFunc {
+		withToken := authenticate(svc)(next)
+		return func(c *echo.Context) error {
+			if c.Request().Header.Get(echo.HeaderAuthorization) == "" {
+				return next(c)
+			}
+			return withToken(c)
+		}
+	}
+}
+
 // requireRole ставится после authenticate и пропускает только указанные роли
 func requireRole(roles ...domain.Role) echo.MiddlewareFunc {
 	return func(next echo.HandlerFunc) echo.HandlerFunc {

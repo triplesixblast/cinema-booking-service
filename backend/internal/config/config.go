@@ -27,6 +27,7 @@ type Config struct {
 	Postgres Postgres `envPrefix:"PG_"`
 	Redis    Redis    `envPrefix:"REDIS_"`
 	Auth     Auth     `envPrefix:"AUTH_"`
+	Booking  Booking  `envPrefix:"BOOKING_"`
 
 	Location *time.Location `env:"-" validate:"-"`
 }
@@ -57,6 +58,11 @@ type Auth struct {
 	JWTSecret  string        `env:"JWT_SECRET,required" validate:"min=32"`
 	AccessTTL  time.Duration `env:"ACCESS_TTL"          envDefault:"15m"  validate:"gt=0"`
 	RefreshTTL time.Duration `env:"REFRESH_TTL"         envDefault:"720h" validate:"gtfield=AccessTTL"`
+}
+
+type Booking struct {
+	LockTTL   time.Duration `env:"LOCK_TTL"   envDefault:"10m" validate:"min=1s"`
+	LockLimit int64         `env:"LOCK_LIMIT" envDefault:"5"   validate:"min=1"`
 }
 
 func Load() (Config, error) {

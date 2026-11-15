@@ -45,6 +45,8 @@ func TestParseDefaults(t *testing.T) {
 	assert.Equal(t, testSecret, cfg.Auth.JWTSecret)
 	assert.Equal(t, 15*time.Minute, cfg.Auth.AccessTTL)
 	assert.Equal(t, 30*24*time.Hour, cfg.Auth.RefreshTTL)
+	assert.Equal(t, 10*time.Minute, cfg.Booking.LockTTL)
+	assert.Equal(t, int64(5), cfg.Booking.LockLimit)
 }
 
 func TestParseOverrides(t *testing.T) {
@@ -58,6 +60,7 @@ func TestParseOverrides(t *testing.T) {
 		"REDIS_TIMEOUT":     "500ms",
 		"AUTH_ACCESS_TTL":   "5m",
 		"AUTH_REFRESH_TTL":  "24h",
+		"BOOKING_LOCK_TTL":  "30s",
 	}))
 	require.NoError(t, err)
 
@@ -69,6 +72,7 @@ func TestParseOverrides(t *testing.T) {
 	assert.Equal(t, 500*time.Millisecond, cfg.Redis.Timeout)
 	assert.Equal(t, 5*time.Minute, cfg.Auth.AccessTTL)
 	assert.Equal(t, 24*time.Hour, cfg.Auth.RefreshTTL)
+	assert.Equal(t, 30*time.Second, cfg.Booking.LockTTL)
 }
 
 func TestParseInvalid(t *testing.T) {
@@ -88,6 +92,8 @@ func TestParseInvalid(t *testing.T) {
 		{"cors wildcard", validVars(map[string]string{"HTTP_CORS_ORIGINS": "*"})},
 		{"cors not url", validVars(map[string]string{"HTTP_CORS_ORIGINS": "localhost"})},
 		{"unknown timezone", validVars(map[string]string{"APP_TIMEZONE": "Mars/Olympus"})},
+		{"lock ttl under a second", validVars(map[string]string{"BOOKING_LOCK_TTL": "500ms"})},
+		{"zero lock limit", validVars(map[string]string{"BOOKING_LOCK_LIMIT": "0"})},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

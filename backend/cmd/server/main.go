@@ -16,6 +16,7 @@ import (
 	"github.com/triplesixblast/cinema-booking-service/backend/internal/config"
 	"github.com/triplesixblast/cinema-booking-service/backend/internal/logging"
 	"github.com/triplesixblast/cinema-booking-service/backend/internal/service/auth"
+	"github.com/triplesixblast/cinema-booking-service/backend/internal/service/booking"
 	"github.com/triplesixblast/cinema-booking-service/backend/internal/service/catalog"
 	"github.com/triplesixblast/cinema-booking-service/backend/internal/storage/postgres"
 	"github.com/triplesixblast/cinema-booking-service/backend/internal/storage/redis"
@@ -93,6 +94,18 @@ func run() error {
 		Location:  cfg.Location,
 		Log:       log,
 	})
+	bookingService := booking.NewService(booking.Deps{
+		Sessions:  catalogService,
+		Seats:     postgres.NewSeats(db),
+		Locks:     redis.NewSeatLocks(rdb),
+		Sold:      redis.NewSoldSeats(rdb),
+		Limiter:   redis.NewRateLimiter(rdb),
+		Events:    redis.NewSeatEvents(rdb),
+		LockTTL:   cfg.Booking.LockTTL,
+		LockLimit: cfg.Booking.LockLimit,
+		Location:  cfg.Location,
+		Log:       log,
+	})
 
 	srv := httpapi.NewServer(httpapi.Config{
 		Addr:              cfg.HTTP.Addr,
@@ -110,6 +123,7 @@ func run() error {
 		Auth:     authService,
 		Catalog:  catalogService,
 		Sessions: catalogService,
+		Booking:  bookingService,
 	})
 
 	log.Info("starting cinema server", slog.String("env", cfg.Env), slog.String("timezone", cfg.TimeZone))

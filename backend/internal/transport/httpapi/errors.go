@@ -4,7 +4,10 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"math"
 	"net/http"
+	"strconv"
+	"time"
 
 	"github.com/labstack/echo/v5"
 
@@ -21,13 +24,16 @@ type errorPayload struct {
 	Code    string            `json:"code"`
 	Message string            `json:"message"`
 	Fields  map[string]string `json:"fields,omitempty"`
+	SeatIDs []int32           `json:"seat_ids,omitempty"`
 }
 
 type apiError struct {
-	status  int
-	code    string
-	message string
-	fields  map[string]string
+	status     int
+	code       string
+	message    string
+	fields     map[string]string
+	seatIDs    []int32
+	retryAfter time.Duration
 }
 
 var domainErrors = []struct {
@@ -43,6 +49,8 @@ var domainErrors = []struct {
 	{domain.ErrSessionStarted, apiError{status: http.StatusBadRequest, code: "session_started", message: "Сеанс уже начался, продажа закрыта"}},
 	{domain.ErrSessionHasTickets, apiError{status: http.StatusConflict, code: "session_has_tickets", message: "На сеанс уже проданы билеты: изменить можно только цену"}},
 	{domain.ErrSeatTaken, apiError{status: http.StatusConflict, code: "seat_taken", message: "Место уже продано"}},
+	{domain.ErrSeatLocked, apiError{status: http.StatusConflict, code: "seat_locked", message: "Место уже выбрал другой покупатель"}},
+	{domain.ErrTooManyRequests, apiError{status: http.StatusTooManyRequests, code: "too_many_requests", message: "Слишком много попыток, попробуйте через минуту"}},
 	{domain.ErrSeatNotInHall, apiError{status: http.StatusBadRequest, code: "seat_not_in_hall", message: "Место не относится к залу сеанса"}},
 	{domain.ErrRefundTooLate, apiError{status: http.StatusBadRequest, code: "refund_too_late", message: "Вернуть билеты можно не позже чем за час до начала сеанса"}},
 	{domain.ErrOrderNotRefundable, apiError{status: http.StatusConflict, code: "order_not_refundable", message: "Заказ не оплачен или уже возвращён"}},
@@ -65,7 +73,14 @@ func resolveError(err error) apiError {
 	}
 	for _, d := range domainErrors {
 		if errors.Is(err, d.err) {
-			return d.api
+			ae := d.api
+			if ue, ok := errors.AsType[*domain.SeatsUnavailableError](err); ok {
+				ae.seatIDs = ue.SeatIDs
+			}
+			if rl, ok := errors.AsType[*domain.RateLimitError](err); ok {
+				ae.retryAfter = rl.RetryAfter
+			}
+			return ae
 		}
 	}
 	return fromStatus(echo.StatusCode(err))
@@ -110,12 +125,17 @@ func errorHandler(log *slog.Logger) echo.HTTPErrorHandler {
 		if ae.status == http.StatusUnauthorized {
 			c.Response().Header().Set(echo.HeaderWWWAuthenticate, `Bearer realm="cinema"`)
 		}
+		if ae.retryAfter > 0 {
+			c.Response().Header().Set(echo.HeaderRetryAfter, strconv.Itoa(int(math.Ceil(ae.retryAfter.Seconds()))))
+		}
 
 		var writeErr error
 		if c.Request().Method == http.MethodHead {
 			writeErr = c.NoContent(ae.status)
 		} else {
-			writeErr = c.JSON(ae.status, errorBody{Error: errorPayload{Code: ae.code, Message: ae.message, Fields: ae.fields}})
+			writeErr = c.JSON(ae.status, errorBody{Error: errorPayload{
+				Code: ae.code, Message: ae.message, Fields: ae.fields, SeatIDs: ae.seatIDs,
+			}})
 		}
 		if writeErr != nil {
 			log.WarnContext(ctx, "write error response", slog.Any("error", writeErr))
