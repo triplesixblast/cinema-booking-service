@@ -24,6 +24,10 @@ func NewClient(ctx context.Context, opts ClientOptions) (*goredis.Client, error)
 		ReadTimeout:  opts.Timeout,
 		WriteTimeout: opts.Timeout,
 		PoolTimeout:  opts.Timeout,
+		// по умолчанию go-redis делает 5 попыток подключения на каждый из 4 запусков команды,
+		// и с упавшим Redis запрос висит секунды. лучше быстро получить ошибку и обойтись без кэша
+		DialerRetries: 1,
+		MaxRetries:    1,
 	})
 
 	pingCtx, cancel := context.WithTimeout(ctx, opts.Timeout)

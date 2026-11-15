@@ -30,6 +30,7 @@ const (
 	codeSeatNotInHall      = "P0103"
 	codeRefundTooLate      = "P0104"
 	codeOrderNotRefundable = "P0105"
+	codeSessionHasTickets  = "P0106" // 00008_session_tickets_guard.sql
 )
 
 const (
@@ -91,6 +92,8 @@ func domainError(pgErr *pgconn.PgError) error {
 		return domain.ErrRefundTooLate
 	case codeOrderNotRefundable:
 		return domain.ErrOrderNotRefundable
+	case codeSessionHasTickets:
+		return domain.ErrSessionHasTickets
 	default:
 		return nil
 	}

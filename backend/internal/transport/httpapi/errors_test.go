@@ -23,6 +23,7 @@ func TestResolveDomainError(t *testing.T) {
 		{domain.ErrEmailTaken, http.StatusConflict, "email_taken"},
 		{domain.ErrSessionOverlap, http.StatusConflict, "session_overlap"},
 		{domain.ErrSessionStarted, http.StatusBadRequest, "session_started"},
+		{domain.ErrSessionHasTickets, http.StatusConflict, "session_has_tickets"},
 		{domain.ErrSeatTaken, http.StatusConflict, "seat_taken"},
 		{domain.ErrSeatNotInHall, http.StatusBadRequest, "seat_not_in_hall"},
 		{domain.ErrRefundTooLate, http.StatusBadRequest, "refund_too_late"},

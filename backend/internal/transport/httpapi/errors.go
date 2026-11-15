@@ -41,6 +41,7 @@ var domainErrors = []struct {
 	{domain.ErrEmailTaken, apiError{status: http.StatusConflict, code: "email_taken", message: "Пользователь с таким email уже зарегистрирован"}},
 	{domain.ErrSessionOverlap, apiError{status: http.StatusConflict, code: "session_overlap", message: "Сеанс пересекается с другим сеансом в этом зале"}},
 	{domain.ErrSessionStarted, apiError{status: http.StatusBadRequest, code: "session_started", message: "Сеанс уже начался, продажа закрыта"}},
+	{domain.ErrSessionHasTickets, apiError{status: http.StatusConflict, code: "session_has_tickets", message: "На сеанс уже проданы билеты: изменить можно только цену"}},
 	{domain.ErrSeatTaken, apiError{status: http.StatusConflict, code: "seat_taken", message: "Место уже продано"}},
 	{domain.ErrSeatNotInHall, apiError{status: http.StatusBadRequest, code: "seat_not_in_hall", message: "Место не относится к залу сеанса"}},
 	{domain.ErrRefundTooLate, apiError{status: http.StatusBadRequest, code: "refund_too_late", message: "Вернуть билеты можно не позже чем за час до начала сеанса"}},

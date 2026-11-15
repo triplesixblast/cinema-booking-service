@@ -10,8 +10,9 @@ var (
 
 	ErrEmailTaken = errors.New("email is already taken")
 
-	ErrSessionOverlap = errors.New("session overlaps another session in the hall")
-	ErrSessionStarted = errors.New("session has already started")
+	ErrSessionOverlap    = errors.New("session overlaps another session in the hall")
+	ErrSessionStarted    = errors.New("session has already started")
+	ErrSessionHasTickets = errors.New("session has sold tickets, only the price can change")
 
 	ErrSeatTaken     = errors.New("seat is already sold")
 	ErrSeatNotInHall = errors.New("seat does not belong to the session hall")

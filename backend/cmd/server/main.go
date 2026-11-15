@@ -83,7 +83,16 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	catalogService := catalog.NewService(postgres.NewMovies(db), postgres.NewGenres(db), postgres.NewHalls(db), customers)
+	catalogService := catalog.NewService(catalog.Deps{
+		Movies:    postgres.NewMovies(db),
+		Genres:    postgres.NewGenres(db),
+		Halls:     postgres.NewHalls(db),
+		Customers: customers,
+		Sessions:  postgres.NewSessions(db),
+		Cache:     redis.NewSessionCache(rdb, cfg.Location),
+		Location:  cfg.Location,
+		Log:       log,
+	})
 
 	srv := httpapi.NewServer(httpapi.Config{
 		Addr:              cfg.HTTP.Addr,
@@ -98,8 +107,9 @@ func run() error {
 			"postgres": httpapi.CheckFunc(pool.Ping),
 			"redis":    httpapi.CheckFunc(func(ctx context.Context) error { return rdb.Ping(ctx).Err() }),
 		},
-		Auth:    authService,
-		Catalog: catalogService,
+		Auth:     authService,
+		Catalog:  catalogService,
+		Sessions: catalogService,
 	})
 
 	log.Info("starting cinema server", slog.String("env", cfg.Env), slog.String("timezone", cfg.TimeZone))

@@ -1,8 +1,11 @@
 package catalog
 
 import (
+	"bytes"
 	"context"
+	"log/slog"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -80,11 +83,32 @@ type fakes struct {
 	genres    *fakeGenres
 	halls     *fakeHalls
 	customers *fakeCustomers
+	sessions  *fakeSessions
+	cache     *fakeCache
+	logs      *bytes.Buffer
 }
 
 func newTestService() (*Service, fakes) {
-	f := fakes{&fakeMovies{}, &fakeGenres{}, &fakeHalls{}, &fakeCustomers{}}
-	return NewService(f.movies, f.genres, f.halls, f.customers), f
+	f := fakes{
+		movies:    &fakeMovies{},
+		genres:    &fakeGenres{},
+		halls:     &fakeHalls{},
+		customers: &fakeCustomers{},
+		sessions:  &fakeSessions{},
+		cache:     &fakeCache{items: map[int32]domain.Session{}},
+		logs:      &bytes.Buffer{},
+	}
+	return NewService(Deps{
+		Movies:    f.movies,
+		Genres:    f.genres,
+		Halls:     f.halls,
+		Customers: f.customers,
+		Sessions:  f.sessions,
+		Cache:     f.cache,
+		Location:  msk,
+		Now:       func() time.Time { return testNow },
+		Log:       slog.New(slog.NewTextHandler(f.logs, nil)),
+	}), f
 }
 
 var admin = domain.Principal{CustomerID: 7, Role: domain.RoleAdmin}

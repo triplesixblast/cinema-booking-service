@@ -2,7 +2,11 @@ package catalog
 
 import (
 	"context"
+	"log/slog"
 	"strings"
+	"time"
+
+	"golang.org/x/sync/singleflight"
 
 	"github.com/triplesixblast/cinema-booking-service/backend/internal/domain"
 )
@@ -38,17 +42,46 @@ type CustomerRepository interface {
 	Delete(ctx context.Context, id int32) error
 }
 
+type Deps struct {
+	Movies    MovieRepository
+	Genres    GenreRepository
+	Halls     HallRepository
+	Customers CustomerRepository
+	Sessions  SessionRepository
+	Cache     SessionCache
+	Location  *time.Location   // пояс кинотеатра: в нём считаются границы суток в афише
+	Now       func() time.Time // nil — time.Now
+	Log       *slog.Logger
+}
+
 type Service struct {
 	movies    MovieRepository
 	genres    GenreRepository
 	halls     HallRepository
 	customers CustomerRepository
+	sessions  SessionRepository
+	cache     SessionCache
+	loc       *time.Location
+	now       func() time.Time
+	log       *slog.Logger
+	flight    singleflight.Group
 }
 
-func NewService(movies MovieRepository, genres GenreRepository, halls HallRepository,
-	customers CustomerRepository,
-) *Service {
-	return &Service{movies: movies, genres: genres, halls: halls, customers: customers}
+func NewService(d Deps) *Service {
+	if d.Now == nil {
+		d.Now = time.Now
+	}
+	return &Service{
+		movies:    d.Movies,
+		genres:    d.Genres,
+		halls:     d.Halls,
+		customers: d.Customers,
+		sessions:  d.Sessions,
+		cache:     d.Cache,
+		loc:       d.Location,
+		now:       d.Now,
+		log:       d.Log,
+	}
 }
 
 func (s *Service) Movies(ctx context.Context, q domain.ListQuery) (domain.Page[domain.Movie], error) {
@@ -63,8 +96,14 @@ func (s *Service) CreateMovie(ctx context.Context, in domain.MovieInput) (domain
 	return s.movies.Create(ctx, trimMovie(in))
 }
 
+// UpdateMovie сбрасывает карточки сеансов фильма: в них название и длительность
 func (s *Service) UpdateMovie(ctx context.Context, id int32, in domain.MovieInput) (domain.Movie, error) {
-	return s.movies.Update(ctx, id, trimMovie(in))
+	m, err := s.movies.Update(ctx, id, trimMovie(in))
+	if err != nil {
+		return domain.Movie{}, err
+	}
+	s.dropCardsOf(ctx, s.sessions.IDsByMovie, id)
+	return m, nil
 }
 
 func (s *Service) DeleteMovie(ctx context.Context, id int32) error {
@@ -104,9 +143,15 @@ func (s *Service) CreateHall(ctx context.Context, in domain.HallInput, rows []do
 	return s.halls.Create(ctx, in, rows)
 }
 
+// UpdateHall сбрасывает карточки сеансов зала: в них название и тип зала
 func (s *Service) UpdateHall(ctx context.Context, id int32, in domain.HallInput) (domain.Hall, error) {
 	in.Name = strings.TrimSpace(in.Name)
-	return s.halls.Update(ctx, id, in)
+	h, err := s.halls.Update(ctx, id, in)
+	if err != nil {
+		return domain.Hall{}, err
+	}
+	s.dropCardsOf(ctx, s.sessions.IDsByHall, id)
+	return h, nil
 }
 
 func (s *Service) DeleteHall(ctx context.Context, id int32) error {

@@ -109,6 +109,13 @@ func fieldMessage(fe validator.FieldError) string {
 		default:
 			return fmt.Sprintf("Не больше %s", fe.Param())
 		}
+	case "gt":
+		if fe.Kind() == reflect.Struct {
+			return "Время должно быть в будущем"
+		}
+		return fmt.Sprintf("Больше %s", fe.Param())
+	case "datetime":
+		return "Дата в формате ГГГГ-ММ-ДД"
 	case "oneof":
 		return "Допустимые значения: " + strings.ReplaceAll(fe.Param(), " ", ", ")
 	case "unique":

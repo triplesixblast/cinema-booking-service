@@ -32,9 +32,10 @@ type Config struct {
 }
 
 type Deps struct {
-	Checks  map[string]Checker
-	Auth    AuthService
-	Catalog CatalogService
+	Checks   map[string]Checker
+	Auth     AuthService
+	Catalog  CatalogService
+	Sessions SessionService
 }
 
 type Server struct {
@@ -80,8 +81,11 @@ func NewServer(cfg Config, log *slog.Logger, deps Deps) *Server {
 	api.POST("/auth/logout", ah.logout)
 	api.GET("/me", ah.me, authenticate(deps.Auth))
 
+	admin := []echo.MiddlewareFunc{authenticate(deps.Auth), requireRole(domain.RoleAdmin)}
 	ch := &catalogHandler{catalog: deps.Catalog}
-	ch.routes(api, authenticate(deps.Auth), requireRole(domain.RoleAdmin))
+	ch.routes(api, admin...)
+	sh := &sessionHandler{sessions: deps.Sessions}
+	sh.routes(api, admin...)
 
 	s.srv = &http.Server{
 		Addr:              cfg.Addr,

@@ -35,6 +35,7 @@ func TestMapError(t *testing.T) {
 		{"seat not in hall", &pgconn.PgError{Code: "P0103"}, domain.ErrSeatNotInHall},
 		{"refund too late", &pgconn.PgError{Code: "P0104"}, domain.ErrRefundTooLate},
 		{"order not refundable", &pgconn.PgError{Code: "P0105"}, domain.ErrOrderNotRefundable},
+		{"session has tickets", &pgconn.PgError{Code: "P0106"}, domain.ErrSessionHasTickets},
 		{"wrapped", fmt.Errorf("query: %w", &pgconn.PgError{Code: "P0101"}), domain.ErrSessionOverlap},
 	}
 	for _, tt := range tests {

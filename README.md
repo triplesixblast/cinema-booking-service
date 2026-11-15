@@ -94,6 +94,7 @@ curl -s -b cookies.txt -X POST localhost:8080/api/v1/auth/logout
 | Фильмы | `GET /api/v1/movies?q=&limit=&offset=`, `GET /movies/:id`, `POST /movies`, `PUT /movies/:id`, `DELETE /movies/:id` |
 | Жанры | `GET /api/v1/genres`, `GET /genres/:id`, `POST /genres`, `PUT /genres/:id`, `DELETE /genres/:id` |
 | Залы | `GET /api/v1/halls`, `GET /halls/:id`, `POST /halls`, `PUT /halls/:id`, `DELETE /halls/:id` |
+| Сеансы | `GET /api/v1/sessions?date=&movie_id=`, `GET /sessions/:id`, `POST /sessions`, `PUT /sessions/:id`, `DELETE /sessions/:id` |
 | Клиенты | `GET /api/v1/customers?q=&limit=&offset=`, `GET /customers/:id`, `PUT /customers/:id`, `DELETE /customers/:id` |
 
 Списки фильмов и клиентов отдаются страницами: `{"items": [...], "total": 41, "limit": 20, "offset": 0}`,
@@ -112,6 +113,12 @@ curl -s localhost:8080/api/v1/halls -H "Authorization: Bearer <токен адм
 Удалить фильм или зал, у которых есть сеансы, нельзя, и клиента с заказами тоже. Увеличить
 длительность фильма нельзя, если его будущие сеансы из-за этого наложатся на соседние.
 Администратор не может удалить себя или снять с себя роль.
+
+`GET /api/v1/sessions` — афиша с числом свободных мест: без параметров сеансы на неделю вперёд,
+с `date=2026-11-13` — сеансы этого дня по московскому времени. Время в ответах и запросах —
+RFC 3339 со смещением (`2026-11-13T19:00:00+03:00`), цена — строка с копейками (`"350.00"`).
+Карточку сеанса `GET /api/v1/sessions/:id` бэкенд кэширует в Redis на час. Если Redis недоступен,
+карточка читается из базы. На сеанс с проданными билетами можно поменять только цену.
 
 ## Ошибки
 
