@@ -31,9 +31,13 @@ func (db *DB) WithTx(ctx context.Context, fn func(ctx context.Context) error) er
 	})
 }
 
-func (db *DB) queries(ctx context.Context) *sqlcgen.Queries {
+func (db *DB) conn(ctx context.Context) sqlcgen.DBTX {
 	if tx, ok := ctx.Value(txKey{}).(pgx.Tx); ok {
-		return sqlcgen.New(tx)
+		return tx
 	}
-	return sqlcgen.New(db.pool)
+	return db.pool
+}
+
+func (db *DB) queries(ctx context.Context) *sqlcgen.Queries {
+	return sqlcgen.New(db.conn(ctx))
 }

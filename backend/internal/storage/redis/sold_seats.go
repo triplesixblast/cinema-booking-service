@@ -6,6 +6,8 @@ import (
 	"time"
 
 	goredis "github.com/redis/go-redis/v9"
+
+	"github.com/triplesixblast/cinema-booking-service/backend/scripts"
 )
 
 const (
@@ -19,10 +21,11 @@ func soldKey(sessionID int32) string {
 
 type SoldSeats struct {
 	rdb *goredis.Client
+	add *goredis.Script
 }
 
 func NewSoldSeats(rdb *goredis.Client) *SoldSeats {
-	return &SoldSeats{rdb: rdb}
+	return &SoldSeats{rdb: rdb, add: goredis.NewScript(scripts.AddSold())}
 }
 
 // Get возвращает false, если множества нет в кэше
@@ -57,6 +60,20 @@ func (c *SoldSeats) Set(ctx context.Context, sessionID int32, seatIDs []int32) e
 	})
 	if err != nil {
 		return fmt.Errorf("set sold seats of session %d: %w", sessionID, err)
+	}
+	return nil
+}
+
+func (c *SoldSeats) Add(ctx context.Context, sessionID int32, seatIDs []int32) error {
+	if len(seatIDs) == 0 {
+		return nil
+	}
+	args := make([]any, len(seatIDs))
+	for i, id := range seatIDs {
+		args[i] = id
+	}
+	if err := c.add.Run(ctx, c.rdb, []string{soldKey(sessionID)}, args...).Err(); err != nil {
+		return fmt.Errorf("add sold seats of session %d: %w", sessionID, err)
 	}
 	return nil
 }

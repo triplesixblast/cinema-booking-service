@@ -18,6 +18,7 @@ import (
 const (
 	me      int32 = 5
 	other   int32 = 9
+	movieID int32 = 11
 	lockTTL       = 10 * time.Minute
 )
 
@@ -40,7 +41,7 @@ type fakeSessions struct {
 }
 
 func (f *fakeSessions) Session(_ context.Context, id int32) (domain.Session, error) {
-	return domain.Session{ID: id, StartsAt: f.startsAt}, f.err
+	return domain.Session{ID: id, StartsAt: f.startsAt, Movie: domain.SessionMovie{ID: movieID}}, f.err
 }
 
 type fakeSeats struct {
@@ -58,11 +59,12 @@ func (f *fakeSeats) SoldSeatIDs(context.Context, int32) ([]int32, error) {
 }
 
 type fakeLocks struct {
-	out      domain.LockOutcome
-	holders  map[int32]int32
-	released []int32
-	cart     domain.Cart
-	hasCart  bool
+	out        domain.LockOutcome
+	holders    map[int32]int32
+	released   []int32
+	releaseErr error
+	cart       domain.Cart
+	hasCart    bool
 
 	locked   *domain.Cart
 	ttl      time.Duration
@@ -76,7 +78,7 @@ func (f *fakeLocks) Lock(_ context.Context, customerID int32, cart domain.Cart, 
 
 func (f *fakeLocks) Release(_ context.Context, customerID, _ int32) ([]int32, error) {
 	f.customer = customerID
-	return f.released, nil
+	return f.released, f.releaseErr
 }
 
 func (f *fakeLocks) Cart(context.Context, int32) (domain.Cart, bool, error) {
@@ -92,6 +94,13 @@ type fakeSold struct {
 	cached bool
 	setErr error
 	set    []int32
+	addErr error
+	added  []int32
+}
+
+func (f *fakeSold) Add(_ context.Context, _ int32, ids []int32) error {
+	f.added = ids
+	return f.addErr
 }
 
 func (f *fakeSold) Get(context.Context, int32) ([]int32, bool, error) {
@@ -131,10 +140,13 @@ func (f *fakeEvents) Publish(_ context.Context, ev domain.SeatEvent) error {
 type fixture struct {
 	sessions *fakeSessions
 	seats    *fakeSeats
+	orders   *fakeOrders
 	locks    *fakeLocks
 	sold     *fakeSold
 	limiter  *fakeLimiter
 	events   *fakeEvents
+	idem     *fakeIdempotency
+	top      *fakeTop
 	logs     *bytes.Buffer
 }
 
@@ -142,27 +154,33 @@ func newFixture() *fixture {
 	return &fixture{
 		sessions: &fakeSessions{startsAt: testNow.Add(time.Hour)},
 		seats:    &fakeSeats{},
+		orders:   &fakeOrders{},
 		locks:    &fakeLocks{},
 		sold:     &fakeSold{cached: true},
 		limiter:  &fakeLimiter{},
 		events:   &fakeEvents{},
+		idem:     &fakeIdempotency{},
+		top:      &fakeTop{},
 		logs:     &bytes.Buffer{},
 	}
 }
 
 func (f *fixture) service() *Service {
 	return NewService(Deps{
-		Sessions:  f.sessions,
-		Seats:     f.seats,
-		Locks:     f.locks,
-		Sold:      f.sold,
-		Limiter:   f.limiter,
-		Events:    f.events,
-		LockTTL:   lockTTL,
-		LockLimit: 5,
-		Location:  msk,
-		Now:       func() time.Time { return testNow },
-		Log:       slog.New(slog.NewTextHandler(f.logs, nil)),
+		Sessions:    f.sessions,
+		Seats:       f.seats,
+		Orders:      f.orders,
+		Locks:       f.locks,
+		Sold:        f.sold,
+		Limiter:     f.limiter,
+		Events:      f.events,
+		Idempotency: f.idem,
+		Top:         f.top,
+		LockTTL:     lockTTL,
+		LockLimit:   5,
+		Location:    msk,
+		Now:         func() time.Time { return testNow },
+		Log:         slog.New(slog.NewTextHandler(f.logs, nil)),
 	})
 }
 

@@ -36,6 +36,21 @@ type SeatLocks interface {
 type SoldCache interface {
 	Get(ctx context.Context, sessionID int32) ([]int32, bool, error)
 	Set(ctx context.Context, sessionID int32, seatIDs []int32) error
+	Add(ctx context.Context, sessionID int32, seatIDs []int32) error
+}
+
+type OrderRepository interface {
+	Buy(ctx context.Context, customerID, sessionID int32, seatIDs []int32) (domain.Order, error)
+}
+
+type IdempotencyStore interface {
+	Claim(ctx context.Context, customerID int32, key, fingerprint string, ttl time.Duration) (domain.IdempotencyRecord, bool, error)
+	Save(ctx context.Context, customerID int32, key string, rec domain.IdempotencyRecord, ttl time.Duration) error
+	Forget(ctx context.Context, customerID int32, key string) error
+}
+
+type TopMovies interface {
+	Add(ctx context.Context, day time.Time, movieID int32, tickets int) error
 }
 
 type RateLimiter interface {
@@ -47,31 +62,37 @@ type EventPublisher interface {
 }
 
 type Deps struct {
-	Sessions  SessionReader
-	Seats     SeatRepository
-	Locks     SeatLocks
-	Sold      SoldCache
-	Limiter   RateLimiter
-	Events    EventPublisher
-	LockTTL   time.Duration
-	LockLimit int64 // попыток в минуту
-	Location  *time.Location
-	Now       func() time.Time // nil — time.Now
-	Log       *slog.Logger
+	Sessions    SessionReader
+	Seats       SeatRepository
+	Orders      OrderRepository
+	Locks       SeatLocks
+	Sold        SoldCache
+	Limiter     RateLimiter
+	Events      EventPublisher
+	Idempotency IdempotencyStore
+	Top         TopMovies
+	LockTTL     time.Duration
+	LockLimit   int64 // попыток в минуту
+	Location    *time.Location
+	Now         func() time.Time // nil — time.Now
+	Log         *slog.Logger
 }
 
 type Service struct {
-	sessions  SessionReader
-	seats     SeatRepository
-	locks     SeatLocks
-	sold      SoldCache
-	limiter   RateLimiter
-	events    EventPublisher
-	lockTTL   time.Duration
-	lockLimit int64
-	loc       *time.Location
-	now       func() time.Time
-	log       *slog.Logger
+	sessions    SessionReader
+	seats       SeatRepository
+	orders      OrderRepository
+	locks       SeatLocks
+	sold        SoldCache
+	limiter     RateLimiter
+	events      EventPublisher
+	idempotency IdempotencyStore
+	top         TopMovies
+	lockTTL     time.Duration
+	lockLimit   int64
+	loc         *time.Location
+	now         func() time.Time
+	log         *slog.Logger
 }
 
 func NewService(d Deps) *Service {
@@ -79,21 +100,23 @@ func NewService(d Deps) *Service {
 		d.Now = time.Now
 	}
 	return &Service{
-		sessions:  d.Sessions,
-		seats:     d.Seats,
-		locks:     d.Locks,
-		sold:      d.Sold,
-		limiter:   d.Limiter,
-		events:    d.Events,
-		lockTTL:   d.LockTTL,
-		lockLimit: d.LockLimit,
-		loc:       d.Location,
-		now:       d.Now,
-		log:       d.Log,
+		sessions:    d.Sessions,
+		seats:       d.Seats,
+		orders:      d.Orders,
+		locks:       d.Locks,
+		sold:        d.Sold,
+		limiter:     d.Limiter,
+		events:      d.Events,
+		idempotency: d.Idempotency,
+		top:         d.Top,
+		lockTTL:     d.LockTTL,
+		lockLimit:   d.LockLimit,
+		loc:         d.Location,
+		now:         d.Now,
+		log:         d.Log,
 	}
 }
 
-// SeatMap: customerID 0 — гость
 func (s *Service) SeatMap(ctx context.Context, sessionID, customerID int32) ([]domain.SeatState, error) {
 	seats, err := s.seats.SessionSeats(ctx, sessionID)
 	if err != nil {

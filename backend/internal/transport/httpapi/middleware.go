@@ -13,7 +13,7 @@ import (
 
 const (
 	headerIdempotencyKey = "Idempotency-Key"
-	maxRequestIDLen      = 64
+	maxHeaderTokenLen    = 64
 	corsMaxAgeSeconds    = 600
 )
 
@@ -24,7 +24,7 @@ func requestID() echo.MiddlewareFunc {
 		return func(c *echo.Context) error {
 			req := c.Request()
 			id := req.Header.Get(echo.HeaderXRequestID)
-			if !validRequestID(id) {
+			if !validHeaderToken(id) {
 				id = rand.Text()
 			}
 			c.Response().Header().Set(echo.HeaderXRequestID, id)
@@ -34,8 +34,9 @@ func requestID() echo.MiddlewareFunc {
 	}
 }
 
-func validRequestID(id string) bool {
-	if id == "" || len(id) > maxRequestIDLen {
+// validHeaderToken проверяет X-Request-Id и Idempotency-Key
+func validHeaderToken(id string) bool {
+	if id == "" || len(id) > maxHeaderTokenLen {
 		return false
 	}
 	for _, r := range id {

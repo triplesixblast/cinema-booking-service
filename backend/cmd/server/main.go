@@ -95,16 +95,19 @@ func run() error {
 		Log:       log,
 	})
 	bookingService := booking.NewService(booking.Deps{
-		Sessions:  catalogService,
-		Seats:     postgres.NewSeats(db),
-		Locks:     redis.NewSeatLocks(rdb),
-		Sold:      redis.NewSoldSeats(rdb),
-		Limiter:   redis.NewRateLimiter(rdb),
-		Events:    redis.NewSeatEvents(rdb),
-		LockTTL:   cfg.Booking.LockTTL,
-		LockLimit: cfg.Booking.LockLimit,
-		Location:  cfg.Location,
-		Log:       log,
+		Sessions:    catalogService,
+		Seats:       postgres.NewSeats(db),
+		Orders:      postgres.NewOrders(db),
+		Locks:       redis.NewSeatLocks(rdb),
+		Sold:        redis.NewSoldSeats(rdb),
+		Limiter:     redis.NewRateLimiter(rdb),
+		Events:      redis.NewSeatEvents(rdb),
+		Idempotency: redis.NewIdempotency(rdb),
+		Top:         redis.NewTopMovies(rdb),
+		LockTTL:     cfg.Booking.LockTTL,
+		LockLimit:   cfg.Booking.LockLimit,
+		Location:    cfg.Location,
+		Log:         log,
 	})
 
 	srv := httpapi.NewServer(httpapi.Config{
@@ -124,6 +127,7 @@ func run() error {
 		Catalog:  catalogService,
 		Sessions: catalogService,
 		Booking:  bookingService,
+		Orders:   bookingService,
 	})
 
 	log.Info("starting cinema server", slog.String("env", cfg.Env), slog.String("timezone", cfg.TimeZone))

@@ -61,6 +61,7 @@ type SeatEventType string
 const (
 	EventSeatLocked   SeatEventType = "seat_locked"
 	EventSeatReleased SeatEventType = "seat_released"
+	EventSeatSold     SeatEventType = "seat_sold"
 )
 
 // SeatEvent — изменение схемы зала, которое увидят все зрители сеанса

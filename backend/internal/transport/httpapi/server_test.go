@@ -135,7 +135,7 @@ func TestRequestID(t *testing.T) {
 		{"generated when missing", "", false},
 		{"kept when valid", "trace-123_abc.def", true},
 		{"replaced when it contains unsafe characters", "id\" injected=1", false},
-		{"replaced when too long", strings.Repeat("a", maxRequestIDLen+1), false},
+		{"replaced when too long", strings.Repeat("a", maxHeaderTokenLen+1), false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -159,7 +159,7 @@ func TestRequestID(t *testing.T) {
 				assert.Equal(t, tt.incoming, got)
 			} else {
 				assert.NotEqual(t, tt.incoming, got)
-				assert.True(t, validRequestID(got))
+				assert.True(t, validHeaderToken(got))
 			}
 		})
 	}

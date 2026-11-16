@@ -22,6 +22,11 @@ var (
 	ErrSeatLocked    = errors.New("seat is held by another customer")
 	ErrSeatNotInHall = errors.New("seat does not belong to the session hall")
 
+	ErrLockExpired = errors.New("seat locks expired or changed")
+
+	ErrIdempotencyKeyReused = errors.New("idempotency key was used for another request")
+	ErrRequestInProgress    = errors.New("request with this idempotency key is in progress")
+
 	ErrTooManyRequests = errors.New("too many requests")
 
 	ErrRefundTooLate      = errors.New("less than an hour before the session")
