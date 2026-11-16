@@ -7,9 +7,23 @@ package sqlcgen
 
 import (
 	"context"
+	"time"
 
 	"github.com/shopspring/decimal"
 )
+
+const countCustomerOrders = `-- name: CountCustomerOrders :one
+SELECT count(*)
+  FROM orders
+ WHERE customer_id = $1
+`
+
+func (q *Queries) CountCustomerOrders(ctx context.Context, customerID int32) (int64, error) {
+	row := q.db.QueryRow(ctx, countCustomerOrders, customerID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
 
 const getOrder = `-- name: GetOrder :one
 SELECT id, customer_id, created_at, status, total
@@ -30,43 +44,46 @@ func (q *Queries) GetOrder(ctx context.Context, id int32) (Order, error) {
 	return i, err
 }
 
-const listOrderTickets = `-- name: ListOrderTickets :many
-SELECT t.id, t.session_id, t.seat_id, st.row_num, st.seat_num, st.seat_type, t.price, t.status
-  FROM tickets t
-  JOIN seats st ON st.id = t.seat_id
- WHERE t.order_id = $1
- ORDER BY st.row_num, st.seat_num
+const listCustomerOrders = `-- name: ListCustomerOrders :many
+SELECT id, customer_id, created_at, status, total,
+       count(*) OVER () AS total_count
+  FROM orders
+ WHERE customer_id = $1
+ ORDER BY created_at DESC, id DESC
+ LIMIT $3 OFFSET $2
 `
 
-type ListOrderTicketsRow struct {
-	ID        int32
-	SessionID int32
-	SeatID    int32
-	RowNum    int32
-	SeatNum   int32
-	SeatType  SeatType
-	Price     decimal.NullDecimal
-	Status    TicketStatus
+type ListCustomerOrdersParams struct {
+	CustomerID int32
+	RowOffset  int32
+	RowLimit   int32
 }
 
-func (q *Queries) ListOrderTickets(ctx context.Context, orderID int32) ([]ListOrderTicketsRow, error) {
-	rows, err := q.db.Query(ctx, listOrderTickets, orderID)
+type ListCustomerOrdersRow struct {
+	ID         int32
+	CustomerID int32
+	CreatedAt  time.Time
+	Status     OrderStatus
+	Total      decimal.Decimal
+	TotalCount int64
+}
+
+func (q *Queries) ListCustomerOrders(ctx context.Context, arg ListCustomerOrdersParams) ([]ListCustomerOrdersRow, error) {
+	rows, err := q.db.Query(ctx, listCustomerOrders, arg.CustomerID, arg.RowOffset, arg.RowLimit)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []ListOrderTicketsRow{}
+	items := []ListCustomerOrdersRow{}
 	for rows.Next() {
-		var i ListOrderTicketsRow
+		var i ListCustomerOrdersRow
 		if err := rows.Scan(
 			&i.ID,
-			&i.SessionID,
-			&i.SeatID,
-			&i.RowNum,
-			&i.SeatNum,
-			&i.SeatType,
-			&i.Price,
+			&i.CustomerID,
+			&i.CreatedAt,
 			&i.Status,
+			&i.Total,
+			&i.TotalCount,
 		); err != nil {
 			return nil, err
 		}
@@ -76,4 +93,86 @@ func (q *Queries) ListOrderTickets(ctx context.Context, orderID int32) ([]ListOr
 		return nil, err
 	}
 	return items, nil
+}
+
+const listOrderTickets = `-- name: ListOrderTickets :many
+SELECT t.order_id, t.id, t.seat_id, st.row_num, st.seat_num, st.seat_type, t.price, t.status,
+       s.id AS session_id, s.starts_at,
+       m.id AS movie_id, m.title, m.duration_min, m.age_rating,
+       h.id AS hall_id, h.name AS hall_name, h.hall_type
+  FROM tickets t
+  JOIN seats    st ON st.id = t.seat_id
+  JOIN sessions s  ON s.id = t.session_id
+  JOIN movies   m  ON m.id = s.movie_id
+  JOIN halls    h  ON h.id = s.hall_id
+ WHERE t.order_id = ANY($1::int[])
+ ORDER BY t.order_id, st.row_num, st.seat_num
+`
+
+type ListOrderTicketsRow struct {
+	OrderID     int32
+	ID          int32
+	SeatID      int32
+	RowNum      int32
+	SeatNum     int32
+	SeatType    SeatType
+	Price       decimal.NullDecimal
+	Status      TicketStatus
+	SessionID   int32
+	StartsAt    time.Time
+	MovieID     int32
+	Title       string
+	DurationMin int32
+	AgeRating   string
+	HallID      int32
+	HallName    string
+	HallType    string
+}
+
+// buy_tickets создаёт все билеты заказа на один сеанс, поэтому сеанс у заказа один
+func (q *Queries) ListOrderTickets(ctx context.Context, orderIds []int32) ([]ListOrderTicketsRow, error) {
+	rows, err := q.db.Query(ctx, listOrderTickets, orderIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListOrderTicketsRow{}
+	for rows.Next() {
+		var i ListOrderTicketsRow
+		if err := rows.Scan(
+			&i.OrderID,
+			&i.ID,
+			&i.SeatID,
+			&i.RowNum,
+			&i.SeatNum,
+			&i.SeatType,
+			&i.Price,
+			&i.Status,
+			&i.SessionID,
+			&i.StartsAt,
+			&i.MovieID,
+			&i.Title,
+			&i.DurationMin,
+			&i.AgeRating,
+			&i.HallID,
+			&i.HallName,
+			&i.HallType,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const refundOrder = `-- name: RefundOrder :exec
+CALL refund_order($1)
+`
+
+func (q *Queries) RefundOrder(ctx context.Context, orderID int32) error {
+	_, err := q.db.Exec(ctx, refundOrder, orderID)
+	return err
 }

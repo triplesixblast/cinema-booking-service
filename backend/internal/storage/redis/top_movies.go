@@ -2,6 +2,7 @@ package redis
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strconv"
 	"time"
@@ -32,6 +33,20 @@ func (t *TopMovies) Add(ctx context.Context, day time.Time, movieID int32, ticke
 	})
 	if err != nil {
 		return fmt.Errorf("add %d tickets of movie %d to %s: %w", tickets, movieID, key, err)
+	}
+	return nil
+}
+
+// Remove вычитает возвращённые билеты. ZADD XX не заводит фильм заново, если день
+// уже истёк или фильма в нём нет, поэтому в топе не появится отрицательный счёт
+func (t *TopMovies) Remove(ctx context.Context, day time.Time, movieID int32, tickets int) error {
+	key := topMoviesKey(day)
+	err := t.rdb.ZAddArgsIncr(ctx, key, goredis.ZAddArgs{
+		XX:      true,
+		Members: []goredis.Z{{Score: -float64(tickets), Member: strconv.Itoa(int(movieID))}},
+	}).Err()
+	if err != nil && !errors.Is(err, goredis.Nil) {
+		return fmt.Errorf("remove %d tickets of movie %d from %s: %w", tickets, movieID, key, err)
 	}
 	return nil
 }

@@ -15,19 +15,45 @@ import (
 )
 
 type fakeOrders struct {
-	order domain.Order
-	err   error
+	order     domain.Order // его возвращают Buy, ByID и Refund
+	err       error        // ошибка Buy
+	refundErr error
+	page      domain.Page[domain.Order]
 
-	calls    int
-	customer int32
-	session  int32
-	seatIDs  []int32
+	calls     int
+	customer  int32
+	session   int32
+	seatIDs   []int32
+	refunded  int32
+	listQuery domain.ListQuery
 }
 
 func (f *fakeOrders) Buy(_ context.Context, customerID, sessionID int32, seatIDs []int32) (domain.Order, error) {
 	f.calls++
 	f.customer, f.session, f.seatIDs = customerID, sessionID, seatIDs
 	return f.order, f.err
+}
+
+func (f *fakeOrders) ByID(_ context.Context, id int32) (domain.Order, error) {
+	if id != f.order.ID {
+		return domain.Order{}, fmt.Errorf("get order %d: %w", id, domain.ErrNotFound)
+	}
+	return f.order, nil
+}
+
+func (f *fakeOrders) ListByCustomer(_ context.Context, customerID int32, q domain.ListQuery) (domain.Page[domain.Order], error) {
+	f.customer, f.listQuery = customerID, q
+	return f.page, nil
+}
+
+func (f *fakeOrders) Refund(_ context.Context, id int32) (domain.Order, error) {
+	f.refunded = id
+	if f.refundErr != nil {
+		return domain.Order{}, f.refundErr
+	}
+	order := f.order
+	order.Status = domain.OrderRefunded
+	return order, nil
 }
 
 type fakeIdempotency struct {
@@ -70,10 +96,15 @@ func (f *fakeTop) Add(_ context.Context, day time.Time, movieID int32, tickets i
 	return f.err
 }
 
+func (f *fakeTop) Remove(_ context.Context, day time.Time, movieID int32, tickets int) error {
+	f.day, f.movie, f.tickets = day, movieID, -tickets
+	return f.err
+}
+
 func testOrder() domain.Order {
 	ticket := func(id, seatID, row, number int32, price string) domain.Ticket {
 		return domain.Ticket{
-			ID: id, SessionID: 7, SeatID: seatID, Row: row, Number: number,
+			ID: id, SeatID: seatID, Row: row, Number: number,
 			SeatType: domain.SeatStandard, Price: decimal.RequireFromString(price), Status: domain.TicketActive,
 		}
 	}
@@ -83,6 +114,7 @@ func testOrder() domain.Order {
 		Status:     domain.OrderPaid,
 		CreatedAt:  time.Date(2026, 11, 12, 22, 30, 0, 0, time.UTC),
 		Total:      decimal.RequireFromString("750"),
+		Session:    domain.Session{ID: 7, StartsAt: testNow.Add(5 * time.Hour), Movie: domain.SessionMovie{ID: movieID}},
 		Tickets:    []domain.Ticket{ticket(100, 1, 1, 1, "300"), ticket(101, 3, 2, 1, "450")},
 	}
 }

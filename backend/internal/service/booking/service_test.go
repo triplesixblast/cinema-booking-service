@@ -90,12 +90,19 @@ func (f *fakeLocks) Holders(context.Context, int32, []int32) (map[int32]int32, e
 }
 
 type fakeSold struct {
-	ids    []int32
-	cached bool
-	setErr error
-	set    []int32
-	addErr error
-	added  []int32
+	ids       []int32
+	cached    bool
+	setErr    error
+	set       []int32
+	addErr    error
+	added     []int32
+	removeErr error
+	removed   []int32
+}
+
+func (f *fakeSold) Remove(_ context.Context, _ int32, ids []int32) error {
+	f.removed = ids
+	return f.removeErr
 }
 
 func (f *fakeSold) Add(_ context.Context, _ int32, ids []int32) error {

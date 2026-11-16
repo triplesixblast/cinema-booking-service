@@ -37,10 +37,14 @@ type SoldCache interface {
 	Get(ctx context.Context, sessionID int32) ([]int32, bool, error)
 	Set(ctx context.Context, sessionID int32, seatIDs []int32) error
 	Add(ctx context.Context, sessionID int32, seatIDs []int32) error
+	Remove(ctx context.Context, sessionID int32, seatIDs []int32) error
 }
 
 type OrderRepository interface {
 	Buy(ctx context.Context, customerID, sessionID int32, seatIDs []int32) (domain.Order, error)
+	ByID(ctx context.Context, id int32) (domain.Order, error)
+	ListByCustomer(ctx context.Context, customerID int32, q domain.ListQuery) (domain.Page[domain.Order], error)
+	Refund(ctx context.Context, id int32) (domain.Order, error)
 }
 
 type IdempotencyStore interface {
@@ -51,6 +55,7 @@ type IdempotencyStore interface {
 
 type TopMovies interface {
 	Add(ctx context.Context, day time.Time, movieID int32, tickets int) error
+	Remove(ctx context.Context, day time.Time, movieID int32, tickets int) error
 }
 
 type RateLimiter interface {

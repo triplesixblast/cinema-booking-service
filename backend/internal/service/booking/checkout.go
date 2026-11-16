@@ -92,7 +92,7 @@ func (s *Service) syncSold(ctx context.Context, in domain.CheckoutInput, order d
 	if err != nil {
 		s.log.WarnContext(ctx, "seat locks release failed", session, slog.Any("error", err))
 	}
-	if err := s.countSales(ctx, in.SessionID, order); err != nil {
+	if err := s.top.Add(ctx, order.CreatedAt.In(s.loc), order.Session.Movie.ID, len(order.Tickets)); err != nil {
 		s.log.WarnContext(ctx, "top movies update failed", session, slog.Any("error", err))
 	}
 
@@ -100,14 +100,6 @@ func (s *Service) syncSold(ctx context.Context, in domain.CheckoutInput, order d
 	released = slices.DeleteFunc(released, func(id int32) bool { return slices.Contains(in.SeatIDs, id) })
 	s.publish(ctx, domain.SeatEvent{Type: domain.EventSeatSold, SessionID: in.SessionID, SeatIDs: in.SeatIDs})
 	s.publish(ctx, domain.SeatEvent{Type: domain.EventSeatReleased, SessionID: in.SessionID, SeatIDs: released})
-}
-
-func (s *Service) countSales(ctx context.Context, sessionID int32, order domain.Order) error {
-	session, err := s.sessions.Session(ctx, sessionID)
-	if err != nil {
-		return err
-	}
-	return s.top.Add(ctx, order.CreatedAt.In(s.loc), session.Movie.ID, len(order.Tickets))
 }
 
 func (s *Service) remember(ctx context.Context, in domain.CheckoutInput, fingerprint string, order domain.Order) {

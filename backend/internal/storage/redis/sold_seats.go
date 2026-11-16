@@ -78,6 +78,21 @@ func (c *SoldSeats) Add(ctx context.Context, sessionID int32, seatIDs []int32) e
 	return nil
 }
 
+// Remove не создаёт множество, если его нет в кэше
+func (c *SoldSeats) Remove(ctx context.Context, sessionID int32, seatIDs []int32) error {
+	if len(seatIDs) == 0 {
+		return nil
+	}
+	members := make([]any, len(seatIDs))
+	for i, id := range seatIDs {
+		members[i] = id
+	}
+	if err := c.rdb.SRem(ctx, soldKey(sessionID), members...).Err(); err != nil {
+		return fmt.Errorf("remove sold seats of session %d: %w", sessionID, err)
+	}
+	return nil
+}
+
 func decodeSold(members []string) ([]int32, error) {
 	ids := make([]int32, 0, len(members))
 	for _, m := range members {
