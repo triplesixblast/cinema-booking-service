@@ -30,7 +30,7 @@ const (
 	codeSeatNotInHall      = "P0103"
 	codeRefundTooLate      = "P0104"
 	codeOrderNotRefundable = "P0105"
-	codeSessionHasTickets  = "P0106" // 00006_session_guards.sql
+	codeSessionHasTickets  = "P0106" // 00005_session_guards.sql
 )
 
 const (

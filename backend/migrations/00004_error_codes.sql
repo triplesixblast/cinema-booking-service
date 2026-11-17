@@ -2,11 +2,15 @@
 -- P0101 пересечение сеансов, P0102 сеанс начался, P0103 место не в зале,
 -- P0104 до сеанса меньше часа, P0105 заказ не оплачен или уже возвращён, P0002 заказа нет
 
+-- две транзакции не видят незакоммиченные сеансы друг друга, поэтому строка зала
+-- блокируется, и сеансы одного зала добавляются и переносятся по очереди
 -- +goose StatementBegin
 CREATE OR REPLACE FUNCTION trg_check_session_overlap() RETURNS trigger AS $$
 DECLARE
     new_end TIMESTAMP;
 BEGIN
+    PERFORM 1 FROM halls WHERE id = NEW.hall_id FOR NO KEY UPDATE;
+
     SELECT NEW.starts_at + (m.duration_min + 15) * INTERVAL '1 minute'
       INTO new_end
       FROM movies m WHERE m.id = NEW.movie_id;

@@ -198,6 +198,9 @@ SELECT m.id, m.title,
   LEFT JOIN tickets  t ON t.session_id = s.id AND t.status = 'active'
  GROUP BY m.id, m.title;
 
+-- без уникального индекса не работает REFRESH MATERIALIZED VIEW CONCURRENTLY
+CREATE UNIQUE INDEX uq_movie_revenue_id ON movie_revenue (id);
+
 -- +goose Down
 DROP MATERIALIZED VIEW movie_revenue;
 DROP FUNCTION free_seats(INT);
