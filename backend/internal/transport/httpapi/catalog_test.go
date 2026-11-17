@@ -64,6 +64,7 @@ type fakeCatalog struct {
 	actor    domain.Principal
 	customer *domain.CustomerUpdate
 	moviePg  domain.Page[domain.Movie]
+	limit    int
 }
 
 func (f *fakeCatalog) call(id int32) { f.called, f.id = true, id }

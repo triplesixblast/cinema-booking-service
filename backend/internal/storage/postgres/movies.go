@@ -66,6 +66,22 @@ func (r *Movies) ByID(ctx context.Context, id int32) (domain.Movie, error) {
 	return movies[0], nil
 }
 
+// ByIDs возвращает найденные фильмы в произвольном порядке, ненайденные пропускает
+func (r *Movies) ByIDs(ctx context.Context, ids []int32) ([]domain.Movie, error) {
+	rows, err := r.db.queries(ctx).ListMoviesByIDs(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("list movies %v: %w", ids, mapError(err))
+	}
+	movies := make([]domain.Movie, len(rows))
+	for i, row := range rows {
+		movies[i] = toMovie(row)
+	}
+	if err := r.attachGenres(ctx, movies); err != nil {
+		return nil, err
+	}
+	return movies, nil
+}
+
 // Create добавляет фильм вместе с жанрами одной транзакцией
 func (r *Movies) Create(ctx context.Context, in domain.MovieInput) (domain.Movie, error) {
 	var movie domain.Movie

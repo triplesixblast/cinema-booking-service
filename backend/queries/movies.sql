@@ -18,6 +18,11 @@ SELECT id, title, duration_min, age_rating, release_year, description
   FROM movies
  WHERE id = @id;
 
+-- name: ListMoviesByIDs :many
+SELECT id, title, duration_min, age_rating, release_year, description
+  FROM movies
+ WHERE id = ANY(@ids::int[]);
+
 -- name: ListMovieGenres :many
 SELECT mg.movie_id, g.id, g.name
   FROM movie_genres mg

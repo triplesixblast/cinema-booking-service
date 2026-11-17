@@ -82,6 +82,7 @@ func run() error {
 	sessions := postgres.NewSessions(db)
 	seats := postgres.NewSeats(db)
 	sold := redis.NewSoldSeats(rdb)
+	top := redis.NewTopMovies(rdb)
 	authService, err := auth.NewService(customers, postgres.NewRefreshTokens(db), db, auth.Options{
 		Secret:     []byte(cfg.Auth.JWTSecret),
 		AccessTTL:  cfg.Auth.AccessTTL,
@@ -97,6 +98,7 @@ func run() error {
 		Customers: customers,
 		Sessions:  sessions,
 		Cache:     redis.NewSessionCache(rdb, cfg.Location),
+		Top:       top,
 		Location:  cfg.Location,
 		Log:       log,
 	})
@@ -109,7 +111,7 @@ func run() error {
 		Limiter:     redis.NewRateLimiter(rdb),
 		Events:      redis.NewSeatEvents(rdb),
 		Idempotency: redis.NewIdempotency(rdb),
-		Top:         redis.NewTopMovies(rdb),
+		Top:         top,
 		LockTTL:     cfg.Booking.LockTTL,
 		LockLimit:   cfg.Booking.LockLimit,
 		Location:    cfg.Location,

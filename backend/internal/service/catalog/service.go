@@ -14,6 +14,7 @@ import (
 type MovieRepository interface {
 	List(ctx context.Context, q domain.ListQuery) (domain.Page[domain.Movie], error)
 	ByID(ctx context.Context, id int32) (domain.Movie, error)
+	ByIDs(ctx context.Context, ids []int32) ([]domain.Movie, error)
 	Create(ctx context.Context, in domain.MovieInput) (domain.Movie, error)
 	Update(ctx context.Context, id int32, in domain.MovieInput) (domain.Movie, error)
 	Delete(ctx context.Context, id int32) error
@@ -49,6 +50,7 @@ type Deps struct {
 	Customers CustomerRepository
 	Sessions  SessionRepository
 	Cache     SessionCache
+	Top       TopMovies
 	Location  *time.Location   // пояс кинотеатра: в нём считаются границы суток в афише
 	Now       func() time.Time // nil — time.Now
 	Log       *slog.Logger
@@ -61,6 +63,7 @@ type Service struct {
 	customers CustomerRepository
 	sessions  SessionRepository
 	cache     SessionCache
+	top       TopMovies
 	loc       *time.Location
 	now       func() time.Time
 	log       *slog.Logger
@@ -78,6 +81,7 @@ func NewService(d Deps) *Service {
 		customers: d.Customers,
 		sessions:  d.Sessions,
 		cache:     d.Cache,
+		top:       d.Top,
 		loc:       d.Location,
 		now:       d.Now,
 		log:       d.Log,

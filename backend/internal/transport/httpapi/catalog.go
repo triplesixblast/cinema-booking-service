@@ -19,6 +19,7 @@ type CatalogService interface {
 	CreateMovie(ctx context.Context, in domain.MovieInput) (domain.Movie, error)
 	UpdateMovie(ctx context.Context, id int32, in domain.MovieInput) (domain.Movie, error)
 	DeleteMovie(ctx context.Context, id int32) error
+	TopMovies(ctx context.Context, limit int) ([]domain.TopMovie, error)
 
 	Genres(ctx context.Context) ([]domain.Genre, error)
 	Genre(ctx context.Context, id int32) (domain.Genre, error)
@@ -49,6 +50,7 @@ func (h *catalogHandler) routes(g *echo.Group, admin ...echo.MiddlewareFunc) {
 	g.POST("/movies", h.createMovie, admin...)
 	g.PUT("/movies/:id", h.updateMovie, admin...)
 	g.DELETE("/movies/:id", h.deleteMovie, admin...)
+	g.GET("/top-movies", h.topMovies)
 
 	g.GET("/genres", h.genres)
 	g.GET("/genres/:id", h.genre)

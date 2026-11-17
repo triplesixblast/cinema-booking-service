@@ -196,6 +196,39 @@ func (q *Queries) ListMovies(ctx context.Context, arg ListMoviesParams) ([]ListM
 	return items, nil
 }
 
+const listMoviesByIDs = `-- name: ListMoviesByIDs :many
+SELECT id, title, duration_min, age_rating, release_year, description
+  FROM movies
+ WHERE id = ANY($1::int[])
+`
+
+func (q *Queries) ListMoviesByIDs(ctx context.Context, ids []int32) ([]Movie, error) {
+	rows, err := q.db.Query(ctx, listMoviesByIDs, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Movie{}
+	for rows.Next() {
+		var i Movie
+		if err := rows.Scan(
+			&i.ID,
+			&i.Title,
+			&i.DurationMin,
+			&i.AgeRating,
+			&i.ReleaseYear,
+			&i.Description,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const updateMovie = `-- name: UpdateMovie :execrows
 UPDATE movies
    SET title        = $1,

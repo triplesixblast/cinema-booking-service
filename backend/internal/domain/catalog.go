@@ -15,6 +15,17 @@ type Movie struct {
 	Genres      []Genre
 }
 
+// MovieTickets — сколько билетов на фильм продано за период
+type MovieTickets struct {
+	MovieID int32
+	Tickets int64
+}
+
+type TopMovie struct {
+	Movie   Movie
+	Tickets int64
+}
+
 type MovieInput struct {
 	Title       string
 	DurationMin int32
