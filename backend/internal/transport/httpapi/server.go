@@ -40,6 +40,7 @@ type Deps struct {
 	Booking  BookingService
 	Orders   OrderService
 	Feed     SeatFeed
+	Reports  ReportService
 }
 
 type Server struct {
@@ -101,6 +102,8 @@ func NewServer(cfg Config, log *slog.Logger, deps Deps) *Server {
 	lh.routes(api)
 	oh := &orderHandler{orders: deps.Orders}
 	oh.routes(api, authenticate(deps.Auth))
+	rh := &reportHandler{reports: deps.Reports}
+	rh.routes(api, admin...)
 
 	s.srv = &http.Server{
 		Addr:              cfg.Addr,

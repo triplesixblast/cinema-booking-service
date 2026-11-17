@@ -180,7 +180,7 @@ type MovieRevenue struct {
 	ID          int32
 	Title       string
 	TicketsSold int64
-	Revenue     interface{}
+	Revenue     decimal.Decimal
 }
 
 type Order struct {

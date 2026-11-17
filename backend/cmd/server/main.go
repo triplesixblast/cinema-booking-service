@@ -138,6 +138,7 @@ func run() error {
 		Booking:  bookingService,
 		Orders:   bookingService,
 		Feed:     hub,
+		Reports:  postgres.NewReports(db),
 	})
 
 	log.Info("starting cinema server", slog.String("env", cfg.Env), slog.String("timezone", cfg.TimeZone))
