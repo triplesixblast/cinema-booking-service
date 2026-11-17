@@ -28,7 +28,7 @@ LOAD_ENV = saved="$$(export -p)"; set -a; [ -f .env ] && . ./.env; set +a; eval 
 # с SELinux (Fedora) ryuk, который убирает контейнеры тестов, без privileged не видит docker.sock
 INTEGRATION = cd $(BACKEND) && TESTCONTAINERS_RYUK_CONTAINER_PRIVILEGED=true go test -tags integration
 
-.PHONY: help up down reset logs run build migrate migrate-down migrate-status seed sqlc test test-integration bench cover lint openapi-lint fmt docker-build
+.PHONY: help up up-obs down reset logs run build migrate migrate-down migrate-status seed sqlc test test-integration bench cover lint openapi-lint fmt docker-build
 
 help: ## список команд
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  \033[36m%-17s\033[0m %s\n", $$1, $$2}'
@@ -36,17 +36,21 @@ help: ## список команд
 up: ## поднять Postgres и Redis
 	docker compose up -d --wait
 
-down: ## остановить окружение
-	docker compose down
+up-obs: ## поднять Prometheus (localhost:9090) и Grafana (localhost:3000), бэкенд — через make run
+	docker compose --profile observability up -d --wait
 
-reset: ## пересоздать окружение с нуля, данные Postgres и Redis удаляются
-	docker compose down -v
+# без профиля compose не трогает контейнеры Prometheus и Grafana
+down: ## остановить окружение
+	docker compose --profile observability down
+
+reset: ## пересоздать окружение с нуля, данные Postgres, Redis и Prometheus удаляются
+	docker compose --profile observability down -v
 	docker compose up -d --wait
 
 logs: ## логи контейнеров
 	docker compose logs -f
 
-# HTTP_ADDR=:9090 make run
+# HTTP_ADDR=:8081 make run
 run: build ## собрать и запустить бэкенд локально с настройками из .env
 	@$(LOAD_ENV); exec ./$(BACKEND)/bin/server
 

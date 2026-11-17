@@ -29,6 +29,49 @@ services:
       interval: 5s
       retries: 10
 
+  prometheus:
+    image: prom/prometheus:v3.15.1
+    container_name: cinema_prometheus
+    profiles: [observability]
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=7d
+    # бэкенд запущен на хосте, а на Linux имени host.docker.internal без этого нет
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro,z
+      - prometheus_data:/prometheus
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:9090/-/ready"]
+      interval: 5s
+      retries: 10
+
+  grafana:
+    image: grafana/grafana:13.2.5
+    container_name: cinema_grafana
+    profiles: [observability]
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/cinema.json
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - ./observability/grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro,z
+      - ./observability/grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro,z
+      - ./observability/grafana/dashboards:/etc/grafana/dashboards:ro,z
+    depends_on:
+      prometheus: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3000/api/health"]
+      interval: 5s
+      retries: 10
+
   # Приложение (FastAPI) — раскомментировать, когда появится папка app/
   # app:
   #   build: ./app
@@ -44,3 +87,4 @@ services:
 volumes:
   pg_data:
   redis_data:
+  prometheus_data:
