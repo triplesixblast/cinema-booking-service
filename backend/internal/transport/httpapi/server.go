@@ -28,6 +28,7 @@ type Config struct {
 	IdleTimeout       time.Duration
 	RequestTimeout    time.Duration
 	ShutdownTimeout   time.Duration
+	SSEHeartbeat      time.Duration
 	CORSOrigins       []string
 }
 
@@ -38,6 +39,7 @@ type Deps struct {
 	Sessions SessionService
 	Booking  BookingService
 	Orders   OrderService
+	Feed     SeatFeed
 }
 
 type Server struct {
@@ -47,6 +49,7 @@ type Server struct {
 	srv      *http.Server
 	checks   map[string]Checker
 	draining atomic.Bool
+	streams  chan struct{} // закрывается при остановке и завершает потоки SSE
 }
 
 func NewServer(cfg Config, log *slog.Logger, deps Deps) *Server {
@@ -56,10 +59,11 @@ func NewServer(cfg Config, log *slog.Logger, deps Deps) *Server {
 	e.Validator = newValidator()
 
 	s := &Server{
-		cfg:    cfg,
-		log:    log,
-		echo:   e,
-		checks: deps.Checks,
+		cfg:     cfg,
+		log:     log,
+		echo:    e,
+		checks:  deps.Checks,
+		streams: make(chan struct{}),
 	}
 
 	e.Use(
@@ -70,7 +74,10 @@ func NewServer(cfg Config, log *slog.Logger, deps Deps) *Server {
 	if len(cfg.CORSOrigins) > 0 {
 		e.Use(cors(cfg.CORSOrigins))
 	}
-	e.Use(middleware.ContextTimeout(cfg.RequestTimeout))
+	e.Use(middleware.ContextTimeoutWithConfig(middleware.ContextTimeoutConfig{
+		Timeout: cfg.RequestTimeout,
+		Skipper: func(c *echo.Context) bool { return c.Path() == apiPrefix+seatEventsPath },
+	}))
 
 	e.GET("/healthz", s.healthz)
 	e.GET("/readyz", s.readyz)
@@ -90,6 +97,8 @@ func NewServer(cfg Config, log *slog.Logger, deps Deps) *Server {
 	sh.routes(api, admin...)
 	bh := &bookingHandler{booking: deps.Booking}
 	bh.routes(api, identify(deps.Auth), authenticate(deps.Auth))
+	lh := &liveHandler{sessions: deps.Sessions, feed: deps.Feed, heartbeat: cfg.SSEHeartbeat, stop: s.streams}
+	lh.routes(api)
 	oh := &orderHandler{orders: deps.Orders}
 	oh.routes(api, authenticate(deps.Auth))
 
@@ -132,6 +141,8 @@ func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
 
 	s.draining.Store(true)
 	s.log.InfoContext(ctx, "http server shutting down", slog.String("timeout", s.cfg.ShutdownTimeout.String()))
+	// Shutdown ждёт, пока запросы закончатся, а поток SSE сам не заканчивается
+	close(s.streams)
 
 	shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), s.cfg.ShutdownTimeout)
 	defer cancel()

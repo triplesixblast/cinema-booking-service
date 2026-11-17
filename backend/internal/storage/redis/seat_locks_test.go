@@ -1,6 +1,7 @@
 package redis
 
 import (
+	"path"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -101,4 +102,27 @@ func TestEncodeSeatEvent(t *testing.T) {
 	require.NoError(t, err)
 	assert.JSONEq(t, `{"type":"seat_locked","session_id":4,"seat_ids":[12,14]}`, string(payload))
 	assert.Equal(t, "session:4:events", sessionEventsChannel(4))
+}
+
+func TestDecodeSeatEvent(t *testing.T) {
+	want := domain.SeatEvent{Type: domain.EventSeatSold, SessionID: 4, SeatIDs: []int32{12, 14}}
+	payload, err := encodeSeatEvent(want)
+	require.NoError(t, err)
+
+	got, err := decodeSeatEvent(string(payload))
+	require.NoError(t, err)
+	assert.Equal(t, want, got)
+
+	matched, err := path.Match(seatEventsPattern, sessionEventsChannel(4))
+	require.NoError(t, err)
+	assert.True(t, matched, "подписка не услышит канал публикации")
+
+	for _, bad := range []string{
+		`не json`,
+		`{"type":"seat_stolen","session_id":4,"seat_ids":[12]}`,
+		`{"type":"seat_locked","seat_ids":[12]}`,
+	} {
+		_, err := decodeSeatEvent(bad)
+		assert.Error(t, err, bad)
+	}
 }

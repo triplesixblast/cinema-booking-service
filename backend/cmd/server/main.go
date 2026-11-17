@@ -12,12 +12,14 @@ import (
 	_ "time/tzdata"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"golang.org/x/sync/errgroup"
 
 	"github.com/triplesixblast/cinema-booking-service/backend/internal/config"
 	"github.com/triplesixblast/cinema-booking-service/backend/internal/logging"
 	"github.com/triplesixblast/cinema-booking-service/backend/internal/service/auth"
 	"github.com/triplesixblast/cinema-booking-service/backend/internal/service/booking"
 	"github.com/triplesixblast/cinema-booking-service/backend/internal/service/catalog"
+	"github.com/triplesixblast/cinema-booking-service/backend/internal/service/live"
 	"github.com/triplesixblast/cinema-booking-service/backend/internal/storage/postgres"
 	"github.com/triplesixblast/cinema-booking-service/backend/internal/storage/redis"
 	"github.com/triplesixblast/cinema-booking-service/backend/internal/transport/httpapi"
@@ -110,6 +112,8 @@ func run() error {
 		Log:         log,
 	})
 
+	hub := live.NewHub(log)
+
 	srv := httpapi.NewServer(httpapi.Config{
 		Addr:              cfg.HTTP.Addr,
 		ReadHeaderTimeout: cfg.HTTP.ReadHeaderTimeout,
@@ -117,6 +121,7 @@ func run() error {
 		IdleTimeout:       cfg.HTTP.IdleTimeout,
 		RequestTimeout:    cfg.HTTP.RequestTimeout,
 		ShutdownTimeout:   cfg.HTTP.ShutdownTimeout,
+		SSEHeartbeat:      cfg.HTTP.SSEHeartbeat,
 		CORSOrigins:       cfg.HTTP.CORSOrigins,
 	}, log, httpapi.Deps{
 		Checks: map[string]httpapi.Checker{
@@ -128,10 +133,14 @@ func run() error {
 		Sessions: catalogService,
 		Booking:  bookingService,
 		Orders:   bookingService,
+		Feed:     hub,
 	})
 
 	log.Info("starting cinema server", slog.String("env", cfg.Env), slog.String("timezone", cfg.TimeZone))
-	if err := srv.Run(ctx); err != nil {
+	g, gctx := errgroup.WithContext(ctx)
+	g.Go(func() error { return srv.Run(gctx) })
+	g.Go(func() error { return redis.NewSeatEventListener(rdb, log).Listen(gctx, hub.Dispatch) })
+	if err := g.Wait(); err != nil {
 		return err
 	}
 	log.Info("cinema server stopped")

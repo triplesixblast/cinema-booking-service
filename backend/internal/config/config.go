@@ -39,6 +39,7 @@ type HTTP struct {
 	IdleTimeout       time.Duration `env:"IDLE_TIMEOUT"        envDefault:"60s"   validate:"gt=0"`
 	RequestTimeout    time.Duration `env:"REQUEST_TIMEOUT"     envDefault:"10s"   validate:"gt=0"`
 	ShutdownTimeout   time.Duration `env:"SHUTDOWN_TIMEOUT"    envDefault:"15s"   validate:"gt=0"`
+	SSEHeartbeat      time.Duration `env:"SSE_HEARTBEAT"       envDefault:"15s"   validate:"gt=0"`
 	CORSOrigins       []string      `env:"CORS_ORIGINS" envSeparator:"," validate:"dive,url"`
 }
 
