@@ -82,6 +82,8 @@ func NewServer(cfg Config, log *slog.Logger, deps Deps) *Server {
 
 	e.GET("/healthz", s.healthz)
 	e.GET("/readyz", s.readyz)
+	e.GET(docsPath, docs)
+	e.GET(docsPath+"/openapi.yaml", spec)
 
 	api := e.Group(apiPrefix, middleware.BodyLimit(maxBodyBytes))
 	ah := &authHandler{auth: deps.Auth}

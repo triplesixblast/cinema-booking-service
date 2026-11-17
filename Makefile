@@ -17,13 +17,18 @@ SQLC = docker run --rm --user $(shell id -u):$(shell id -g) \
 	-v $(CURDIR)/$(BACKEND):/src:z -w /src -e HOME=/tmp \
 	sqlc/sqlc:$(SQLC_VERSION)
 
+REDOCLY_VERSION ?= 2.72.0
+REDOCLY = docker run --rm --user $(shell id -u):$(shell id -g) \
+	-v $(CURDIR)/$(BACKEND):/spec:z -w /spec \
+	redocly/cli:$(REDOCLY_VERSION)
+
 # переменные из .env, но заданные в командной строке важнее
 LOAD_ENV = saved="$$(export -p)"; set -a; [ -f .env ] && . ./.env; set +a; eval "$$saved"
 
 # с SELinux (Fedora) ryuk, который убирает контейнеры тестов, без privileged не видит docker.sock
 INTEGRATION = cd $(BACKEND) && TESTCONTAINERS_RYUK_CONTAINER_PRIVILEGED=true go test -tags integration
 
-.PHONY: help up down reset logs run build migrate migrate-down migrate-status seed sqlc test test-integration bench cover lint fmt docker-build
+.PHONY: help up down reset logs run build migrate migrate-down migrate-status seed sqlc test test-integration bench cover lint openapi-lint fmt docker-build
 
 help: ## список команд
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  \033[36m%-17s\033[0m %s\n", $$1, $$2}'
@@ -80,6 +85,9 @@ lint: ## golangci-lint
 
 fmt: ## отформатировать код: gofumpt и goimports
 	$(GOLANGCI) fmt ./...
+
+openapi-lint: ## проверить спецификацию OpenAPI
+	$(REDOCLY) lint --config openapi/redocly.yaml openapi/openapi.yaml
 
 docker-build: ## собрать Docker-образ бэкенда
 	docker build -t $(IMAGE) $(BACKEND)

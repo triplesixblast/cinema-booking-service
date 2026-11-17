@@ -1,0 +1,5 @@
+extends:
+  - recommended
+rules:
+  # списки жанров и залов без параметров, ответа 4xx у них не бывает
+  operation-4xx-response: off
