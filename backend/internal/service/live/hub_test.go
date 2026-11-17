@@ -52,6 +52,21 @@ func TestDispatchGoesToSessionSubscribers(t *testing.T) {
 	assert.Empty(t, got)
 }
 
+func TestClients(t *testing.T) {
+	hub := newTestHub()
+	_, unsubFirst := hub.Subscribe(1)
+	_, unsubSecond := hub.Subscribe(1)
+	_, unsubOther := hub.Subscribe(2)
+	assert.Equal(t, 3, hub.Clients())
+
+	unsubFirst()
+	unsubFirst()
+	assert.Equal(t, 2, hub.Clients(), "повторная отписка ничего не меняет")
+	unsubSecond()
+	unsubOther()
+	assert.Zero(t, hub.Clients())
+}
+
 func TestSlowSubscriberIsDisconnected(t *testing.T) {
 	hub := newTestHub()
 	slow, unsubSlow := hub.Subscribe(1)

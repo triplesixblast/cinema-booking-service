@@ -38,6 +38,7 @@ func TestRefund(t *testing.T) {
 	assert.Equal(t, -2, f.top.tickets)
 	assert.Equal(t, "2026-11-13", f.top.day.Format(time.DateOnly), "вычитаем из дня покупки по Москве")
 	assert.Equal(t, []domain.SeatEvent{{Type: domain.EventSeatReleased, SessionID: 7, SeatIDs: []int32{1, 3}}}, f.events.events)
+	assert.Equal(t, 2, f.metrics.refunded)
 }
 
 func TestRefundRejected(t *testing.T) {
@@ -65,6 +66,7 @@ func TestRefundRejected(t *testing.T) {
 			assert.Nil(t, f.sold.removed)
 			assert.Zero(t, f.top.tickets)
 			assert.Empty(t, f.events.events)
+			assert.Zero(t, f.metrics.refunded)
 		})
 	}
 
@@ -88,4 +90,5 @@ func TestRefundRedisFailures(t *testing.T) {
 	for _, msg := range []string{"sold seats update failed", "top movies update failed", "seat event publish failed"} {
 		assert.Contains(t, f.logs.String(), msg)
 	}
+	assert.Equal(t, []string{"sold_seats", "top_movies", "seat_events"}, f.metrics.syncFailed)
 }

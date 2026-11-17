@@ -16,6 +16,7 @@ import (
 
 	"github.com/triplesixblast/cinema-booking-service/backend/internal/config"
 	"github.com/triplesixblast/cinema-booking-service/backend/internal/logging"
+	"github.com/triplesixblast/cinema-booking-service/backend/internal/metrics"
 	"github.com/triplesixblast/cinema-booking-service/backend/internal/service/auth"
 	"github.com/triplesixblast/cinema-booking-service/backend/internal/service/booking"
 	"github.com/triplesixblast/cinema-booking-service/backend/internal/service/catalog"
@@ -77,6 +78,7 @@ func run() error {
 		}
 	}()
 
+	m := metrics.New()
 	db := postgres.NewDB(pool)
 	customers := postgres.NewCustomers(db)
 	sessions := postgres.NewSessions(db)
@@ -99,6 +101,7 @@ func run() error {
 		Sessions:  sessions,
 		Cache:     redis.NewSessionCache(rdb, cfg.Location),
 		Top:       top,
+		Metrics:   m,
 		Location:  cfg.Location,
 		Log:       log,
 	})
@@ -112,6 +115,7 @@ func run() error {
 		Events:      redis.NewSeatEvents(rdb),
 		Idempotency: redis.NewIdempotency(rdb),
 		Top:         top,
+		Metrics:     m,
 		LockTTL:     cfg.Booking.LockTTL,
 		LockLimit:   cfg.Booking.LockLimit,
 		Location:    cfg.Location,
@@ -119,6 +123,7 @@ func run() error {
 	})
 
 	hub := live.NewHub(log)
+	m.SSEClients(hub.Clients)
 
 	srv := httpapi.NewServer(httpapi.Config{
 		Addr:              cfg.HTTP.Addr,
@@ -141,6 +146,7 @@ func run() error {
 		Orders:   bookingService,
 		Feed:     hub,
 		Reports:  postgres.NewReports(db),
+		Metrics:  m,
 	})
 
 	log.Info("starting cinema server", slog.String("env", cfg.Env), slog.String("timezone", cfg.TimeZone))

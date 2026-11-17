@@ -20,6 +20,7 @@ import (
 	tcredis "github.com/testcontainers/testcontainers-go/modules/redis"
 
 	"github.com/triplesixblast/cinema-booking-service/backend/internal/domain"
+	"github.com/triplesixblast/cinema-booking-service/backend/internal/metrics"
 	"github.com/triplesixblast/cinema-booking-service/backend/internal/service/booking"
 	"github.com/triplesixblast/cinema-booking-service/backend/internal/service/catalog"
 	"github.com/triplesixblast/cinema-booking-service/backend/internal/storage/postgres"
@@ -131,6 +132,7 @@ func terminate(c testcontainers.Container) {
 }
 
 func newBooking(lockTTL time.Duration) *booking.Service {
+	m := metrics.New()
 	catalogService := catalog.NewService(catalog.Deps{
 		Movies:    postgres.NewMovies(db),
 		Genres:    postgres.NewGenres(db),
@@ -138,6 +140,7 @@ func newBooking(lockTTL time.Duration) *booking.Service {
 		Customers: postgres.NewCustomers(db),
 		Sessions:  postgres.NewSessions(db),
 		Cache:     redis.NewSessionCache(rdb, loc),
+		Metrics:   m,
 		Location:  loc,
 		Log:       discard,
 	})
@@ -151,6 +154,7 @@ func newBooking(lockTTL time.Duration) *booking.Service {
 		Events:      redis.NewSeatEvents(rdb),
 		Idempotency: redis.NewIdempotency(rdb),
 		Top:         redis.NewTopMovies(rdb),
+		Metrics:     m,
 		LockTTL:     lockTTL,
 		LockLimit:   1000,
 		Location:    loc,

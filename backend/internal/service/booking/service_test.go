@@ -144,6 +144,31 @@ func (f *fakeEvents) Publish(_ context.Context, ev domain.SeatEvent) error {
 	return f.err
 }
 
+type cacheLookup struct {
+	cache string
+	hit   bool
+	err   error
+}
+
+type fakeMetrics struct {
+	locks      []error
+	checkouts  []error
+	sold       int
+	refunded   int
+	lookups    []cacheLookup
+	syncFailed []string
+}
+
+func (f *fakeMetrics) SeatLock(err error)        { f.locks = append(f.locks, err) }
+func (f *fakeMetrics) Checkout(err error)        { f.checkouts = append(f.checkouts, err) }
+func (f *fakeMetrics) TicketsSold(n int)         { f.sold += n }
+func (f *fakeMetrics) TicketsRefunded(n int)     { f.refunded += n }
+func (f *fakeMetrics) RedisSyncFailed(op string) { f.syncFailed = append(f.syncFailed, op) }
+
+func (f *fakeMetrics) CacheLookup(cache string, hit bool, err error) {
+	f.lookups = append(f.lookups, cacheLookup{cache, hit, err})
+}
+
 type fixture struct {
 	sessions *fakeSessions
 	seats    *fakeSeats
@@ -154,6 +179,7 @@ type fixture struct {
 	events   *fakeEvents
 	idem     *fakeIdempotency
 	top      *fakeTop
+	metrics  *fakeMetrics
 	logs     *bytes.Buffer
 }
 
@@ -168,6 +194,7 @@ func newFixture() *fixture {
 		events:   &fakeEvents{},
 		idem:     &fakeIdempotency{},
 		top:      &fakeTop{},
+		metrics:  &fakeMetrics{},
 		logs:     &bytes.Buffer{},
 	}
 }
@@ -183,6 +210,7 @@ func (f *fixture) service() *Service {
 		Events:      f.events,
 		Idempotency: f.idem,
 		Top:         f.top,
+		Metrics:     f.metrics,
 		LockTTL:     lockTTL,
 		LockLimit:   5,
 		Location:    msk,
@@ -224,6 +252,7 @@ func TestSeatMap(t *testing.T) {
 	assert.Equal(t, domain.SeatSold, states[3].Status)
 	assert.Equal(t, "660", states[3].Price.String())
 	assert.Zero(t, f.seats.soldLoads, "проданные места взяты из кэша")
+	assert.Equal(t, []cacheLookup{{cache: "sold_seats", hit: true}}, f.metrics.lookups)
 }
 
 func TestSoldSeatsWarmUp(t *testing.T) {
@@ -239,6 +268,8 @@ func TestSoldSeatsWarmUp(t *testing.T) {
 	assert.Equal(t, []int32{2, 3}, f.sold.set)
 	assert.Equal(t, domain.SeatSold, states[1].Status)
 	assert.Contains(t, f.logs.String(), "sold seats cache write failed")
+	assert.Equal(t, []cacheLookup{{cache: "sold_seats", hit: false}}, f.metrics.lookups)
+	assert.Empty(t, f.metrics.syncFailed, "кэш заполняли, а не догоняли изменение")
 }
 
 func TestLock(t *testing.T) {
@@ -266,6 +297,7 @@ func TestLock(t *testing.T) {
 		{Type: domain.EventSeatReleased, SessionID: 6, SeatIDs: []int32{8}},
 		{Type: domain.EventSeatLocked, SessionID: 7, SeatIDs: []int32{3}},
 	}, f.events.events, "место 1 уже было за клиентом, о нём не сообщаем")
+	assert.Equal(t, []error{nil}, f.metrics.locks)
 }
 
 func TestLockRateLimited(t *testing.T) {
@@ -279,6 +311,7 @@ func TestLockRateLimited(t *testing.T) {
 	require.ErrorIs(t, err, domain.ErrTooManyRequests)
 	assert.Equal(t, 42*time.Second, rl.RetryAfter)
 	assert.Nil(t, f.locks.locked)
+	assert.Equal(t, []error{err}, f.metrics.locks)
 }
 
 func TestLockRejected(t *testing.T) {
@@ -339,6 +372,7 @@ func TestLockRejected(t *testing.T) {
 			}
 			assert.Equal(t, tt.reached, f.locks.locked != nil)
 			assert.Empty(t, f.events.events)
+			assert.Equal(t, []error{err}, f.metrics.locks)
 		})
 	}
 }
@@ -353,6 +387,8 @@ func TestLockPublishFailure(t *testing.T) {
 	require.NoError(t, err, "места уже за клиентом, ошибка рассылки запрос не ломает")
 	assert.Len(t, cart.Seats, 1)
 	assert.Contains(t, f.logs.String(), "seat event publish failed")
+	assert.Equal(t, []string{"seat_events"}, f.metrics.syncFailed)
+	assert.Equal(t, []error{nil}, f.metrics.locks)
 }
 
 func TestUnlock(t *testing.T) {

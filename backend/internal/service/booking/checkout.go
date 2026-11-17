@@ -31,6 +31,7 @@ func (s *Service) Checkout(ctx context.Context, in domain.CheckoutInput) (domain
 	}
 
 	order, err := s.buy(ctx, in)
+	s.metrics.Checkout(err)
 
 	// дальше redis трогаем, даже если клиент уже отключился
 	bg, cancel := context.WithTimeout(context.WithoutCancel(ctx), syncTimeout)
@@ -39,9 +40,11 @@ func (s *Service) Checkout(ctx context.Context, in domain.CheckoutInput) (domain
 		// ничего не куплено, тот же ключ можно прислать ещё раз
 		if err := s.idempotency.Forget(bg, in.CustomerID, in.IdempotencyKey); err != nil {
 			s.log.WarnContext(ctx, "idempotency key release failed", slog.Any("error", err))
+			s.metrics.RedisSyncFailed("idempotency")
 		}
 		return domain.Order{}, err
 	}
+	s.metrics.TicketsSold(len(order.Tickets))
 	s.syncSold(bg, in, order)
 	s.remember(bg, in, fingerprint, order)
 	return order, nil
@@ -87,13 +90,16 @@ func (s *Service) syncSold(ctx context.Context, in domain.CheckoutInput, order d
 	session := slog.Int("session_id", int(in.SessionID))
 	if err := s.sold.Add(ctx, in.SessionID, in.SeatIDs); err != nil {
 		s.log.WarnContext(ctx, "sold seats update failed", session, slog.Any("error", err))
+		s.metrics.RedisSyncFailed("sold_seats")
 	}
 	released, err := s.locks.Release(ctx, in.CustomerID, in.SessionID)
 	if err != nil {
 		s.log.WarnContext(ctx, "seat locks release failed", session, slog.Any("error", err))
+		s.metrics.RedisSyncFailed("seat_locks")
 	}
 	if err := s.top.Add(ctx, order.CreatedAt.In(s.loc), order.Session.Movie.ID, len(order.Tickets)); err != nil {
 		s.log.WarnContext(ctx, "top movies update failed", session, slog.Any("error", err))
+		s.metrics.RedisSyncFailed("top_movies")
 	}
 
 	// корзину могли поменять в другой вкладке, такие места освободились, а не продались
@@ -110,6 +116,7 @@ func (s *Service) remember(ctx context.Context, in domain.CheckoutInput, fingerp
 	}
 	if err != nil {
 		s.log.WarnContext(ctx, "idempotency result save failed", slog.Int("order_id", int(order.ID)), slog.Any("error", err))
+		s.metrics.RedisSyncFailed("idempotency")
 	}
 }
 

@@ -43,6 +43,11 @@ type CustomerRepository interface {
 	Delete(ctx context.Context, id int32) error
 }
 
+type Metrics interface {
+	CacheLookup(cache string, hit bool, err error)
+	RedisSyncFailed(op string)
+}
+
 type Deps struct {
 	Movies    MovieRepository
 	Genres    GenreRepository
@@ -51,6 +56,7 @@ type Deps struct {
 	Sessions  SessionRepository
 	Cache     SessionCache
 	Top       TopMovies
+	Metrics   Metrics
 	Location  *time.Location   // пояс кинотеатра: в нём считаются границы суток в афише
 	Now       func() time.Time // nil — time.Now
 	Log       *slog.Logger
@@ -64,6 +70,7 @@ type Service struct {
 	sessions  SessionRepository
 	cache     SessionCache
 	top       TopMovies
+	metrics   Metrics
 	loc       *time.Location
 	now       func() time.Time
 	log       *slog.Logger
@@ -82,6 +89,7 @@ func NewService(d Deps) *Service {
 		sessions:  d.Sessions,
 		cache:     d.Cache,
 		top:       d.Top,
+		metrics:   d.Metrics,
 		loc:       d.Location,
 		now:       d.Now,
 		log:       d.Log,

@@ -18,6 +18,7 @@ import (
 
 const (
 	apiPrefix    = "/api/v1"
+	metricsPath  = "/metrics"
 	maxBodyBytes = 1 << 20
 )
 
@@ -41,6 +42,7 @@ type Deps struct {
 	Orders   OrderService
 	Feed     SeatFeed
 	Reports  ReportService
+	Metrics  Metrics // nil — без метрик и /metrics
 }
 
 type Server struct {
@@ -67,11 +69,11 @@ func NewServer(cfg Config, log *slog.Logger, deps Deps) *Server {
 		streams: make(chan struct{}),
 	}
 
-	e.Use(
-		requestID(),
-		accessLog(log),
-		middleware.Recover(),
-	)
+	e.Use(requestID())
+	if deps.Metrics != nil {
+		e.Use(observe(deps.Metrics))
+	}
+	e.Use(accessLog(log), middleware.Recover())
 	if len(cfg.CORSOrigins) > 0 {
 		e.Use(cors(cfg.CORSOrigins))
 	}
@@ -82,6 +84,9 @@ func NewServer(cfg Config, log *slog.Logger, deps Deps) *Server {
 
 	e.GET("/healthz", s.healthz)
 	e.GET("/readyz", s.readyz)
+	if deps.Metrics != nil {
+		e.GET(metricsPath, echo.WrapHandler(deps.Metrics.Handler()))
+	}
 	e.GET(docsPath, docs)
 	e.GET(docsPath+"/openapi.yaml", spec)
 

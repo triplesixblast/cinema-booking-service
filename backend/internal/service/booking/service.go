@@ -66,6 +66,15 @@ type EventPublisher interface {
 	Publish(ctx context.Context, ev domain.SeatEvent) error
 }
 
+type Metrics interface {
+	SeatLock(err error)
+	Checkout(err error)
+	TicketsSold(n int)
+	TicketsRefunded(n int)
+	CacheLookup(cache string, hit bool, err error)
+	RedisSyncFailed(op string)
+}
+
 type Deps struct {
 	Sessions    SessionReader
 	Seats       SeatRepository
@@ -76,6 +85,7 @@ type Deps struct {
 	Events      EventPublisher
 	Idempotency IdempotencyStore
 	Top         TopMovies
+	Metrics     Metrics
 	LockTTL     time.Duration
 	LockLimit   int64 // попыток в минуту
 	Location    *time.Location
@@ -93,6 +103,7 @@ type Service struct {
 	events      EventPublisher
 	idempotency IdempotencyStore
 	top         TopMovies
+	metrics     Metrics
 	lockTTL     time.Duration
 	lockLimit   int64
 	loc         *time.Location
@@ -114,6 +125,7 @@ func NewService(d Deps) *Service {
 		events:      d.Events,
 		idempotency: d.Idempotency,
 		top:         d.Top,
+		metrics:     d.Metrics,
 		lockTTL:     d.LockTTL,
 		lockLimit:   d.LockLimit,
 		loc:         d.Location,
@@ -143,7 +155,9 @@ func (s *Service) SeatMap(ctx context.Context, sessionID, customerID int32) ([]d
 }
 
 // Lock заменяет корзину клиента новым набором мест: свои места продлеваются, остальные освобождаются
-func (s *Service) Lock(ctx context.Context, customerID, sessionID int32, seatIDs []int32) (domain.Cart, error) {
+func (s *Service) Lock(ctx context.Context, customerID, sessionID int32, seatIDs []int32) (_ domain.Cart, err error) {
+	defer func() { s.metrics.SeatLock(err) }()
+
 	allowed, retryAfter, err := s.limiter.Allow(ctx, fmt.Sprintf("lock:customer:%d", customerID), s.lockLimit, lockWindow)
 	if err != nil {
 		return domain.Cart{}, err
@@ -230,6 +244,7 @@ func (s *Service) cartFor(ctx context.Context, sessionID int32, seatIDs []int32)
 
 func (s *Service) soldSeats(ctx context.Context, sessionID int32) (map[int32]bool, error) {
 	ids, ok, err := s.sold.Get(ctx, sessionID)
+	s.metrics.CacheLookup("sold_seats", ok, err)
 	if err != nil {
 		return nil, err
 	}
@@ -258,6 +273,7 @@ func (s *Service) publish(ctx context.Context, ev domain.SeatEvent) {
 	if err := s.events.Publish(ctx, ev); err != nil {
 		s.log.WarnContext(ctx, "seat event publish failed",
 			slog.String("type", string(ev.Type)), slog.Int("session_id", int(ev.SessionID)), slog.Any("error", err))
+		s.metrics.RedisSyncFailed("seat_events")
 	}
 }
 

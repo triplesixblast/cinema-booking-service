@@ -159,6 +159,7 @@ func TestSessionFromCache(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, testSession, got)
 	assert.Zero(t, f.sessions.loads.Load(), "при попадании в кэш база не нужна")
+	assert.Equal(t, []cacheLookup{{cache: "session_card", hit: true}}, f.metrics.lookups)
 }
 
 func TestSessionCacheMiss(t *testing.T) {
@@ -172,6 +173,7 @@ func TestSessionCacheMiss(t *testing.T) {
 	_, err = svc.Session(t.Context(), 4)
 	require.NoError(t, err)
 	assert.Equal(t, int32(1), f.sessions.loads.Load(), "второй запрос уже из кэша")
+	assert.Equal(t, []cacheLookup{{cache: "session_card"}, {cache: "session_card", hit: true}}, f.metrics.lookups)
 }
 
 func TestSessionNotFound(t *testing.T) {
@@ -195,6 +197,7 @@ func TestSessionWithoutRedis(t *testing.T) {
 	assert.Equal(t, testSession, got)
 	assert.Contains(t, f.logs.String(), "session cache read failed")
 	assert.NotContains(t, f.logs.String(), "session cache write failed", "после ошибки чтения запись не пробуем")
+	assert.Equal(t, []cacheLookup{{cache: "session_card", err: errRedisDown}}, f.metrics.lookups)
 }
 
 func TestSessionCacheWriteFailure(t *testing.T) {
@@ -310,4 +313,5 @@ func TestDropCardFailureIsLogged(t *testing.T) {
 
 	require.NoError(t, err, "сеанс уже изменён, ошибка Redis не должна превращаться в 500")
 	assert.Contains(t, f.logs.String(), "session cache invalidation failed")
+	assert.Equal(t, []string{"session_cache"}, f.metrics.syncFailed)
 }

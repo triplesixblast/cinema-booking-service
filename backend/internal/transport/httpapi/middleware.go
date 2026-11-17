@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"log/slog"
 	"net/http"
+	"time"
 
 	"github.com/labstack/echo/v5"
 	"github.com/labstack/echo/v5/middleware"
@@ -49,14 +50,44 @@ func validHeaderToken(id string) bool {
 	return true
 }
 
+type Metrics interface {
+	ObserveHTTP(method, route string, status int, elapsed time.Duration)
+	Handler() http.Handler
+}
+
+// пробы и сбор метрик идут постоянно и только засоряют логи и метрики
+func serviceRequest(c *echo.Context) bool {
+	p := c.Request().URL.Path
+	return p == "/healthz" || p == "/readyz" || p == metricsPath
+}
+
+// observe стоит снаружи accessLog: тот уже передал ошибку в errorHandler,
+// поэтому статус ответа здесь тот, что ушёл клиенту
+func observe(m Metrics) echo.MiddlewareFunc {
+	return func(next echo.HandlerFunc) echo.HandlerFunc {
+		return func(c *echo.Context) error {
+			// поток SSE длится минутами, его время ничего не говорит о скорости API
+			if serviceRequest(c) || c.Path() == apiPrefix+seatEventsPath {
+				return next(c)
+			}
+			start := time.Now()
+			err := next(c)
+			_, status := echo.ResolveResponseStatus(c.Response(), err)
+			route := c.Path()
+			if route == "" {
+				route = "unmatched" // адрес вне всех маршрутов и групп
+			}
+			m.ObserveHTTP(c.Request().Method, route, status, time.Since(start))
+			return err
+		}
+	}
+}
+
 // accessLog пишет одну запись лога на каждый запрос. ошибку сначала обрабатывает
 // errorHandler, чтобы в лог попал тот статус, который ушёл клиенту
 func accessLog(log *slog.Logger) echo.MiddlewareFunc {
 	return middleware.RequestLoggerWithConfig(middleware.RequestLoggerConfig{
-		Skipper: func(c *echo.Context) bool {
-			p := c.Request().URL.Path
-			return p == "/healthz" || p == "/readyz"
-		},
+		Skipper:         serviceRequest,
 		HandleError:     true,
 		LogMethod:       true,
 		LogURI:          true,

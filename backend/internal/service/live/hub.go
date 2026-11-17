@@ -40,6 +40,16 @@ func (h *Hub) Subscribe(sessionID int32) (<-chan domain.SeatEvent, func()) {
 	return sub.events, func() { h.remove(sub) }
 }
 
+func (h *Hub) Clients() int {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	n := 0
+	for _, subs := range h.subs {
+		n += len(subs)
+	}
+	return n
+}
+
 // Dispatch никогда не ждёт клиентов
 func (h *Hub) Dispatch(ev domain.SeatEvent) {
 	h.mu.Lock()

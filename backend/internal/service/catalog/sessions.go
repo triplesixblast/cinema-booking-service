@@ -49,6 +49,7 @@ func (s *Service) Sessions(ctx context.Context, q domain.SessionQuery) ([]domain
 // если Redis недоступен, карточка всё равно читается из базы
 func (s *Service) Session(ctx context.Context, id int32) (domain.Session, error) {
 	cached, ok, err := s.cache.Get(ctx, id)
+	s.metrics.CacheLookup("session_card", ok, err)
 	cacheUp := err == nil
 	if !cacheUp {
 		s.log.WarnContext(ctx, "session cache read failed", slog.Int("session_id", int(id)), slog.Any("error", err))
@@ -117,6 +118,7 @@ func (s *Service) dropCards(ctx context.Context, ids ...int32) {
 	defer cancel()
 	if err := s.cache.Delete(ctx, ids...); err != nil {
 		s.log.ErrorContext(ctx, "session cache invalidation failed", slog.Any("session_ids", ids), slog.Any("error", err))
+		s.metrics.RedisSyncFailed("session_cache")
 	}
 }
 

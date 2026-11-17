@@ -25,6 +25,7 @@ func (s *Service) Refund(ctx context.Context, customerID, orderID int32) (domain
 	if err != nil {
 		return domain.Order{}, err
 	}
+	s.metrics.TicketsRefunded(len(order.Tickets))
 
 	bg, cancel := context.WithTimeout(context.WithoutCancel(ctx), syncTimeout)
 	defer cancel()
@@ -39,9 +40,11 @@ func (s *Service) syncRefund(ctx context.Context, order domain.Order) {
 	session := slog.Int("session_id", int(order.Session.ID))
 	if err := s.sold.Remove(ctx, order.Session.ID, seatIDs); err != nil {
 		s.log.WarnContext(ctx, "sold seats update failed", session, slog.Any("error", err))
+		s.metrics.RedisSyncFailed("sold_seats")
 	}
 	if err := s.top.Remove(ctx, order.CreatedAt.In(s.loc), order.Session.Movie.ID, len(order.Tickets)); err != nil {
 		s.log.WarnContext(ctx, "top movies update failed", session, slog.Any("error", err))
+		s.metrics.RedisSyncFailed("top_movies")
 	}
 	s.publish(ctx, domain.SeatEvent{Type: domain.EventSeatReleased, SessionID: order.Session.ID, SeatIDs: seatIDs})
 }

@@ -164,6 +164,10 @@ func TestCheckout(t *testing.T) {
 		{Type: domain.EventSeatSold, SessionID: 7, SeatIDs: []int32{1, 3}},
 		{Type: domain.EventSeatReleased, SessionID: 7, SeatIDs: []int32{4}},
 	}, f.events.events, "место 4 добавили в корзину в другой вкладке, оно не продано")
+
+	assert.Equal(t, []error{nil}, f.metrics.checkouts)
+	assert.Equal(t, 2, f.metrics.sold)
+	assert.Empty(t, f.metrics.syncFailed)
 }
 
 func TestCheckoutRepeatedKey(t *testing.T) {
@@ -185,6 +189,8 @@ func TestCheckoutRepeatedKey(t *testing.T) {
 		assert.Zero(t, f.orders.calls, "второй раз не покупаем")
 		assert.Nil(t, f.idem.saved)
 		assert.Empty(t, f.events.events)
+		assert.Empty(t, f.metrics.checkouts, "повтор — не новая покупка")
+		assert.Zero(t, f.metrics.sold)
 	})
 
 	tests := []struct {
@@ -228,6 +234,7 @@ func TestCheckoutLockExpired(t *testing.T) {
 			_, err := f.service().Checkout(t.Context(), checkoutInput(1, 3))
 
 			require.ErrorIs(t, err, domain.ErrLockExpired)
+			assert.Equal(t, []error{err}, f.metrics.checkouts)
 			assert.Zero(t, f.orders.calls)
 			assert.True(t, f.idem.forgotten, "с тем же ключом можно попробовать снова")
 			assert.Empty(t, f.events.events)
@@ -246,6 +253,8 @@ func TestCheckoutPurchaseFailed(t *testing.T) {
 	assert.Nil(t, f.idem.saved)
 	assert.Nil(t, f.sold.added)
 	assert.Empty(t, f.events.events)
+	assert.Equal(t, []error{err}, f.metrics.checkouts)
+	assert.Zero(t, f.metrics.sold)
 }
 
 func TestCheckoutRedisFailuresAfterPurchase(t *testing.T) {
@@ -269,4 +278,6 @@ func TestCheckoutRedisFailuresAfterPurchase(t *testing.T) {
 	} {
 		assert.Contains(t, f.logs.String(), msg)
 	}
+	assert.Equal(t, []string{"sold_seats", "seat_locks", "top_movies", "seat_events", "idempotency"}, f.metrics.syncFailed)
+	assert.Equal(t, 2, f.metrics.sold)
 }

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"log/slog"
+	"sync"
 	"testing"
 	"time"
 
@@ -78,6 +79,31 @@ func (f *fakeCustomers) Delete(_ context.Context, id int32) error {
 	return nil
 }
 
+type cacheLookup struct {
+	cache string
+	hit   bool
+	err   error
+}
+
+// карточку сеанса читают параллельно
+type fakeMetrics struct {
+	mu         sync.Mutex
+	lookups    []cacheLookup
+	syncFailed []string
+}
+
+func (f *fakeMetrics) CacheLookup(cache string, hit bool, err error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.lookups = append(f.lookups, cacheLookup{cache, hit, err})
+}
+
+func (f *fakeMetrics) RedisSyncFailed(op string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.syncFailed = append(f.syncFailed, op)
+}
+
 type fakes struct {
 	movies    *fakeMovies
 	genres    *fakeGenres
@@ -85,6 +111,7 @@ type fakes struct {
 	customers *fakeCustomers
 	sessions  *fakeSessions
 	cache     *fakeCache
+	metrics   *fakeMetrics
 	logs      *bytes.Buffer
 }
 
@@ -96,6 +123,7 @@ func newTestService() (*Service, fakes) {
 		customers: &fakeCustomers{},
 		sessions:  &fakeSessions{},
 		cache:     &fakeCache{items: map[int32]domain.Session{}},
+		metrics:   &fakeMetrics{},
 		logs:      &bytes.Buffer{},
 	}
 	return NewService(Deps{
@@ -105,6 +133,7 @@ func newTestService() (*Service, fakes) {
 		Customers: f.customers,
 		Sessions:  f.sessions,
 		Cache:     f.cache,
+		Metrics:   f.metrics,
 		Location:  msk,
 		Now:       func() time.Time { return testNow },
 		Log:       slog.New(slog.NewTextHandler(f.logs, nil)),
