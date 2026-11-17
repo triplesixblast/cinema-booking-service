@@ -145,6 +145,7 @@ curl -s localhost:8080/api/v1/sessions/1/lock -H "Authorization: Bearer <ток�
 
 Срок брони и лимит попыток настраиваются переменными `BOOKING_LOCK_TTL` и `BOOKING_LOCK_LIMIT`.
 Каждое изменение публикуется в канал Redis `session:{id}:events` событиями `seat_locked` и `seat_released`.
+Когда бронь истекает, сервер узнаёт об этом из уведомлений Redis об истечении ключей и тоже публикует `seat_released`.
 
 ## Ошибки
 

@@ -140,6 +140,7 @@ func run() error {
 	g, gctx := errgroup.WithContext(ctx)
 	g.Go(func() error { return srv.Run(gctx) })
 	g.Go(func() error { return redis.NewSeatEventListener(rdb, log).Listen(gctx, hub.Dispatch) })
+	g.Go(func() error { return redis.NewLockExpiry(rdb, log).Listen(gctx) })
 	if err := g.Wait(); err != nil {
 		return err
 	}
