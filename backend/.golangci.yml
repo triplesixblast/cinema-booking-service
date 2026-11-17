@@ -2,6 +2,7 @@ version: "2"
 
 run:
   timeout: 5m
+  build-tags: [integration]
 
 linters:
   # базовый набор: errcheck, govet, ineffassign, staticcheck, unused

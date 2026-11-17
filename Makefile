@@ -20,10 +20,13 @@ SQLC = docker run --rm --user $(shell id -u):$(shell id -g) \
 # переменные из .env, но заданные в командной строке важнее
 LOAD_ENV = saved="$$(export -p)"; set -a; [ -f .env ] && . ./.env; set +a; eval "$$saved"
 
-.PHONY: help up down reset logs run build migrate migrate-down migrate-status seed sqlc test cover lint fmt docker-build
+# с SELinux (Fedora) ryuk, который убирает контейнеры тестов, без privileged не видит docker.sock
+INTEGRATION = cd $(BACKEND) && TESTCONTAINERS_RYUK_CONTAINER_PRIVILEGED=true go test -tags integration
+
+.PHONY: help up down reset logs run build migrate migrate-down migrate-status seed sqlc test test-integration bench cover lint fmt docker-build
 
 help: ## список команд
-	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
+	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  \033[36m%-17s\033[0m %s\n", $$1, $$2}'
 
 up: ## поднять Postgres и Redis
 	docker compose up -d --wait
@@ -62,6 +65,12 @@ sqlc: ## сгенерировать Go-код из запросов backend/quer
 
 test: ## unit-тесты с детектором гонок
 	cd $(BACKEND) && go test -race -count=1 ./...
+
+test-integration: ## интеграционные тесты на Postgres и Redis в контейнерах, нужен Docker
+	$(INTEGRATION) -race -count=1 ./internal/integration/...
+
+bench: ## бенчмарк блокировки мест на настоящем Redis, нужен Docker
+	$(INTEGRATION) -run '^$$' -bench LockSeats -benchmem ./internal/integration/...
 
 cover: ## покрытие тестами
 	cd $(BACKEND) && go test -count=1 -coverprofile=coverage.out ./... && go tool cover -func=coverage.out | tail -1
