@@ -209,6 +209,30 @@ func (q *Queries) ListSessions(ctx context.Context, arg ListSessionsParams) ([]L
 	return items, nil
 }
 
+const listUpcomingSessionIDs = `-- name: ListUpcomingSessionIDs :many
+SELECT id FROM sessions WHERE starts_at > localtimestamp
+`
+
+func (q *Queries) ListUpcomingSessionIDs(ctx context.Context) ([]int32, error) {
+	rows, err := q.db.Query(ctx, listUpcomingSessionIDs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int32{}
+	for rows.Next() {
+		var id int32
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const updateSession = `-- name: UpdateSession :execrows
 UPDATE sessions
    SET movie_id   = $1,

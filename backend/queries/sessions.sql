@@ -46,3 +46,6 @@ SELECT id FROM sessions WHERE movie_id = @movie_id;
 
 -- name: ListSessionIDsByHall :many
 SELECT id FROM sessions WHERE hall_id = @hall_id;
+
+-- name: ListUpcomingSessionIDs :many
+SELECT id FROM sessions WHERE starts_at > localtimestamp;

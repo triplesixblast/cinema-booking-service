@@ -2,7 +2,9 @@ package redis
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	goredis "github.com/redis/go-redis/v9"
@@ -46,22 +48,67 @@ func (c *SoldSeats) Get(ctx context.Context, sessionID int32) ([]int32, bool, er
 
 // Set собирает множество заново
 func (c *SoldSeats) Set(ctx context.Context, sessionID int32, seatIDs []int32) error {
-	key := soldKey(sessionID)
-	members := make([]any, 0, len(seatIDs)+1)
-	members = append(members, soldSentinel)
-	for _, id := range seatIDs {
-		members = append(members, id)
-	}
 	_, err := c.rdb.TxPipelined(ctx, func(p goredis.Pipeliner) error {
-		p.Del(ctx, key)
-		p.SAdd(ctx, key, members...)
-		p.Expire(ctx, key, soldTTL)
+		replaceSold(ctx, p, soldKey(sessionID), seatIDs)
 		return nil
 	})
 	if err != nil {
 		return fmt.Errorf("set sold seats of session %d: %w", sessionID, err)
 	}
 	return nil
+}
+
+// Reconcile сверяет множество с тем, что вернёт load, и исправляет его. множество, которого нет
+// в кэше. если покупка или возврат изменили его, пока шла сверка, оно не трогается:
+// иначе старые данные затёрли бы свежее место.
+func (c *SoldSeats) Reconcile(ctx context.Context, sessionID int32, load func(context.Context) ([]int32, error)) (bool, error) {
+	key := soldKey(sessionID)
+	fixed := false
+	err := c.rdb.Watch(ctx, func(tx *goredis.Tx) error {
+		members, err := tx.SMembers(ctx, key).Result()
+		if err != nil || len(members) == 0 {
+			return err
+		}
+		cached, err := decodeSold(members)
+		if err != nil {
+			return err
+		}
+		fresh, err := load(ctx)
+		if err != nil {
+			return err
+		}
+		if sameSeats(cached, fresh) {
+			return nil
+		}
+		_, err = tx.TxPipelined(ctx, func(p goredis.Pipeliner) error {
+			replaceSold(ctx, p, key, fresh)
+			return nil
+		})
+		fixed = err == nil
+		return err
+	}, key)
+	switch {
+	case errors.Is(err, goredis.TxFailedErr):
+		return false, nil
+	case err != nil:
+		return false, fmt.Errorf("reconcile sold seats of session %d: %w", sessionID, err)
+	}
+	return fixed, nil
+}
+
+func replaceSold(ctx context.Context, p goredis.Pipeliner, key string, seatIDs []int32) {
+	members := make([]any, 0, len(seatIDs)+1)
+	members = append(members, soldSentinel)
+	for _, id := range seatIDs {
+		members = append(members, id)
+	}
+	p.Del(ctx, key)
+	p.SAdd(ctx, key, members...)
+	p.Expire(ctx, key, soldTTL)
+}
+
+func sameSeats(a, b []int32) bool {
+	return slices.Equal(slices.Sorted(slices.Values(a)), slices.Sorted(slices.Values(b)))
 }
 
 func (c *SoldSeats) Add(ctx context.Context, sessionID int32, seatIDs []int32) error {

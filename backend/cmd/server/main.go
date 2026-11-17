@@ -23,6 +23,7 @@ import (
 	"github.com/triplesixblast/cinema-booking-service/backend/internal/storage/postgres"
 	"github.com/triplesixblast/cinema-booking-service/backend/internal/storage/redis"
 	"github.com/triplesixblast/cinema-booking-service/backend/internal/transport/httpapi"
+	"github.com/triplesixblast/cinema-booking-service/backend/internal/worker"
 )
 
 const connectTimeout = 10 * time.Second
@@ -78,6 +79,9 @@ func run() error {
 
 	db := postgres.NewDB(pool)
 	customers := postgres.NewCustomers(db)
+	sessions := postgres.NewSessions(db)
+	seats := postgres.NewSeats(db)
+	sold := redis.NewSoldSeats(rdb)
 	authService, err := auth.NewService(customers, postgres.NewRefreshTokens(db), db, auth.Options{
 		Secret:     []byte(cfg.Auth.JWTSecret),
 		AccessTTL:  cfg.Auth.AccessTTL,
@@ -91,17 +95,17 @@ func run() error {
 		Genres:    postgres.NewGenres(db),
 		Halls:     postgres.NewHalls(db),
 		Customers: customers,
-		Sessions:  postgres.NewSessions(db),
+		Sessions:  sessions,
 		Cache:     redis.NewSessionCache(rdb, cfg.Location),
 		Location:  cfg.Location,
 		Log:       log,
 	})
 	bookingService := booking.NewService(booking.Deps{
 		Sessions:    catalogService,
-		Seats:       postgres.NewSeats(db),
+		Seats:       seats,
 		Orders:      postgres.NewOrders(db),
 		Locks:       redis.NewSeatLocks(rdb),
-		Sold:        redis.NewSoldSeats(rdb),
+		Sold:        sold,
 		Limiter:     redis.NewRateLimiter(rdb),
 		Events:      redis.NewSeatEvents(rdb),
 		Idempotency: redis.NewIdempotency(rdb),
@@ -141,6 +145,19 @@ func run() error {
 	g.Go(func() error { return srv.Run(gctx) })
 	g.Go(func() error { return redis.NewSeatEventListener(rdb, log).Listen(gctx, hub.Dispatch) })
 	g.Go(func() error { return redis.NewLockExpiry(rdb, log).Listen(gctx) })
+	g.Go(func() error {
+		soldSync := worker.NewSoldSync(sessions, seats, sold, log)
+		worker.Every(gctx, log, "sold sync", cfg.Worker.SoldSyncInterval, soldSync.Run)
+		return nil
+	})
+	g.Go(func() error {
+		revenue := postgres.NewMovieRevenue(db)
+		worker.Every(gctx, log, "movie revenue refresh", cfg.Worker.RevenueRefreshInterval, func(ctx context.Context) error {
+			_, err := revenue.Refresh(ctx)
+			return err
+		})
+		return nil
+	})
 	if err := g.Wait(); err != nil {
 		return err
 	}

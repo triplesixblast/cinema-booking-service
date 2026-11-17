@@ -28,6 +28,7 @@ type Config struct {
 	Redis    Redis    `envPrefix:"REDIS_"`
 	Auth     Auth     `envPrefix:"AUTH_"`
 	Booking  Booking  `envPrefix:"BOOKING_"`
+	Worker   Worker   `envPrefix:"WORKER_"`
 
 	Location *time.Location `env:"-" validate:"-"`
 }
@@ -64,6 +65,11 @@ type Auth struct {
 type Booking struct {
 	LockTTL   time.Duration `env:"LOCK_TTL"   envDefault:"10m" validate:"min=1s"`
 	LockLimit int64         `env:"LOCK_LIMIT" envDefault:"5"   validate:"min=1"`
+}
+
+type Worker struct {
+	SoldSyncInterval       time.Duration `env:"SOLD_SYNC_INTERVAL"       envDefault:"5m"  validate:"min=1s"`
+	RevenueRefreshInterval time.Duration `env:"REVENUE_REFRESH_INTERVAL" envDefault:"10m" validate:"min=1s"`
 }
 
 func Load() (Config, error) {

@@ -124,3 +124,11 @@ func (r *Sessions) IDsByHall(ctx context.Context, hallID int32) ([]int32, error)
 	}
 	return ids, nil
 }
+
+func (r *Sessions) UpcomingIDs(ctx context.Context) ([]int32, error) {
+	ids, err := r.db.queries(ctx).ListUpcomingSessionIDs(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list upcoming sessions: %w", mapError(err))
+	}
+	return ids, nil
+}

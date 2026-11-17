@@ -47,6 +47,8 @@ func TestParseDefaults(t *testing.T) {
 	assert.Equal(t, 30*24*time.Hour, cfg.Auth.RefreshTTL)
 	assert.Equal(t, 10*time.Minute, cfg.Booking.LockTTL)
 	assert.Equal(t, int64(5), cfg.Booking.LockLimit)
+	assert.Equal(t, 5*time.Minute, cfg.Worker.SoldSyncInterval)
+	assert.Equal(t, 10*time.Minute, cfg.Worker.RevenueRefreshInterval)
 }
 
 func TestParseOverrides(t *testing.T) {
@@ -94,6 +96,7 @@ func TestParseInvalid(t *testing.T) {
 		{"unknown timezone", validVars(map[string]string{"APP_TIMEZONE": "Mars/Olympus"})},
 		{"lock ttl under a second", validVars(map[string]string{"BOOKING_LOCK_TTL": "500ms"})},
 		{"zero lock limit", validVars(map[string]string{"BOOKING_LOCK_LIMIT": "0"})},
+		{"zero worker interval", validVars(map[string]string{"WORKER_SOLD_SYNC_INTERVAL": "0s"})},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
