@@ -33,6 +33,16 @@ tags:
     description: Залы и места в них
   - name: customers
     description: Клиенты, только для администратора
+  - name: sessions
+    description: Афиша и сеансы
+  - name: booking
+    description: Схема зала, выбор мест и живые обновления
+  - name: orders
+    description: Покупка, мои заказы и возврат
+  - name: reports
+    description: |
+      Отчёты для администратора. Рядом с данными каждый отчёт отдаёт поле `sql` —
+      текст выполненного запроса
 
 paths:
   /auth/register:
@@ -555,6 +565,510 @@ paths:
         '409':
           $ref: '#/components/responses/Conflict'
 
+  /sessions:
+    get:
+      tags: [sessions]
+      operationId: listSessions
+      summary: Афиша
+      description: |
+        Сеансы с числом свободных мест. С `date` — за эти сутки по поясу кинотеатра,
+        без неё — на семь дней вперёд от текущего момента.
+      security: []
+      parameters:
+        - name: date
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: movie_id
+          in: query
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+      responses:
+        '200':
+          description: Сеансы по времени начала
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      allOf:
+                        - $ref: '#/components/schemas/Session'
+                        - type: object
+                          required: [free_seats]
+        '400':
+          $ref: '#/components/responses/BadRequest'
+    post:
+      tags: [sessions]
+      operationId: createSession
+      summary: Добавить сеанс
+      description: Сеанс не должен пересекаться с другими в этом зале с учётом 15 минут на уборку, иначе `409 session_overlap`.
+      requestBody:
+        $ref: '#/components/requestBodies/SessionInput'
+      responses:
+        '201':
+          description: Сеанс добавлен
+          headers:
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /sessions/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ID'
+    get:
+      tags: [sessions]
+      operationId: getSession
+      summary: Сеанс
+      description: Без числа свободных мест — карточка сеанса кэшируется.
+      security: []
+      responses:
+        '200':
+          description: Сеанс
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags: [sessions]
+      operationId: updateSession
+      summary: Изменить сеанс
+      description: |
+        После продажи билетов можно менять только цену, иначе `409 session_has_tickets`.
+        Изменение цены попадает в журнал цен.
+      requestBody:
+        $ref: '#/components/requestBodies/SessionInput'
+      responses:
+        '200':
+          description: Сеанс изменён
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    delete:
+      tags: [sessions]
+      operationId: deleteSession
+      summary: Удалить сеанс
+      description: Сеанс с билетами удалить нельзя, вернётся `409 has_dependents`.
+      responses:
+        '204':
+          description: Сеанс удалён
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /sessions/{id}/seats:
+    parameters:
+      - $ref: '#/components/parameters/ID'
+    get:
+      tags: [booking]
+      operationId: getSeatMap
+      summary: Схема зала на сеанс
+      description: |
+        Без входа места, которые держит кто-то другой, видны как `locked`.
+        Со входом свои места отмечены как `mine`; переданный токен должен быть действующим.
+      security:
+        - {}
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Места по рядам
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SeatMap'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /sessions/{id}/lock:
+    parameters:
+      - $ref: '#/components/parameters/ID'
+    post:
+      tags: [booking]
+      operationId: lockSeats
+      summary: Выбрать места
+      description: |
+        Передаётся весь желаемый набор мест: свои места продлеваются, лишние освобождаются.
+        Корзина одна на клиента, выбор на другом сеансе её заменяет. Занятые места
+        перечислены в `seat_ids` ответа `409`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [seat_ids]
+              properties:
+                seat_ids:
+                  $ref: '#/components/schemas/SeatIDs'
+      responses:
+        '200':
+          description: Места за вами до `expires_at`
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cart'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      tags: [booking]
+      operationId: unlockSeats
+      summary: Отказаться от выбранных мест
+      responses:
+        '204':
+          description: Места освобождены
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /sessions/{id}/events:
+    parameters:
+      - $ref: '#/components/parameters/ID'
+    get:
+      tags: [booking]
+      operationId: streamSeatEvents
+      summary: Изменения схемы зала (SSE)
+      description: |
+        Поток Server-Sent Events. Событие `seat_locked`, `seat_released` или `seat_sold`,
+        в `data` — JSON `{"session_id": 4, "seat_ids": [12, 13]}`. Каждые несколько секунд
+        приходит комментарий `: ping`.
+        Пропущенные события не повторяются, поэтому после каждого подключения схему нужно
+        перечитать через `GET /sessions/{id}/seats`.
+      security: []
+      responses:
+        '200':
+          description: Поток событий
+          content:
+            text/event-stream:
+              schema:
+                type: string
+              example: |
+                retry: 1000
+
+                event: seat_locked
+                data: {"session_id":4,"seat_ids":[12,13]}
+
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /checkout:
+    get:
+      tags: [booking]
+      operationId: getCart
+      summary: Текущая корзина
+      responses:
+        '200':
+          description: Выбранные места
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cart'
+        '204':
+          description: Корзина пуста или бронь истекла
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /orders/checkout:
+    post:
+      tags: [orders]
+      operationId: checkout
+      summary: Оплатить выбранные места
+      description: |
+        Места должны быть выбраны через `POST /sessions/{id}/lock` и совпадать с корзиной,
+        иначе `410 lock_expired`. Повтор запроса с тем же `Idempotency-Key` и тем же телом
+        возвращает тот же заказ, с другим телом — `422 idempotency_key_reused`.
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: До 64 символов, латинские буквы, цифры, `-`, `_`, `.`
+          schema:
+            type: string
+            maxLength: 64
+            pattern: '^[A-Za-z0-9._-]+$'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [session_id, seat_ids]
+              properties:
+                session_id:
+                  type: integer
+                  format: int32
+                  minimum: 1
+                seat_ids:
+                  $ref: '#/components/schemas/SeatIDs'
+      responses:
+        '201':
+          description: Заказ оплачен
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '410':
+          description: Бронь истекла или не совпадает с запросом (`lock_expired`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Ключ уже использован для другого запроса (`idempotency_key_reused`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /orders/my:
+    get:
+      tags: [orders]
+      operationId: listMyOrders
+      summary: Мои заказы
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: Заказы, новые первыми
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /orders/{id}/refund:
+    parameters:
+      - $ref: '#/components/parameters/ID'
+    post:
+      tags: [orders]
+      operationId: refundOrder
+      summary: Вернуть заказ
+      description: |
+        Только оплаченный заказ (`409 order_not_refundable`) и не позже чем за час до начала
+        сеанса (`400 refund_too_late`). Чужой заказ — `404`.
+      responses:
+        '200':
+          description: Заказ возвращён
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /reports/customer-tickets:
+    get:
+      tags: [reports]
+      operationId: reportCustomerTickets
+      summary: Действующие билеты клиента
+      parameters:
+        - name: email
+          in: query
+          required: true
+          schema:
+            type: string
+            format: email
+            maxLength: 150
+      responses:
+        '200':
+          description: Билеты по заказам
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerTicketsReport'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /reports/movies-above-average:
+    get:
+      tags: [reports]
+      operationId: reportMoviesAboveAverage
+      summary: Фильмы с выручкой выше средней
+      description: Данные из материализованного представления, оно обновляется в фоне.
+      responses:
+        '200':
+          description: Фильмы по убыванию выручки
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MovieRevenueReport'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /reports/customers-without-orders:
+    get:
+      tags: [reports]
+      operationId: reportCustomersWithoutOrders
+      summary: Клиенты без оплаченных заказов
+      responses:
+        '200':
+          description: Клиенты
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerContactsReport'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /reports/revenue-by-hall:
+    get:
+      tags: [reports]
+      operationId: reportRevenueByHall
+      summary: Выручка по залам
+      responses:
+        '200':
+          description: Залы по убыванию выручки
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HallRevenueReport'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /reports/seat-types:
+    get:
+      tags: [reports]
+      operationId: reportSeatTypes
+      summary: Продажи по типам мест
+      responses:
+        '200':
+          description: Типы мест
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SeatTypeSalesReport'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /reports/top-customers:
+    get:
+      tags: [reports]
+      operationId: reportTopCustomers
+      summary: Топ клиентов по сумме покупок
+      description: Первые 10 мест; при равных суммах место общее, поэтому строк может быть больше 10.
+      responses:
+        '200':
+          description: Клиенты по местам
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TopCustomersReport'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /reports/occupancy/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ID'
+    get:
+      tags: [reports]
+      operationId: reportOccupancy
+      summary: Заполненность сеанса
+      responses:
+        '200':
+          description: Процент проданных мест и число свободных
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OccupancyReport'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /reports/price-log:
+    get:
+      tags: [reports]
+      operationId: reportPriceLog
+      summary: Журнал изменения цен
+      responses:
+        '200':
+          description: Последние 100 изменений, новые первыми
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PriceLogReport'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
 components:
   securitySchemes:
     bearerAuth:
@@ -630,6 +1144,12 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/GenreInput'
+    SessionInput:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/SessionInput'
 
   responses:
     Tokens:
@@ -686,6 +1206,17 @@ components:
             $ref: '#/components/schemas/Error'
     Conflict:
       description: Конфликт с данными, причина — в `code`
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    TooManyRequests:
+      description: Слишком частый выбор мест (`too_many_requests`)
+      headers:
+        Retry-After:
+          description: Через сколько секунд можно повторить
+          schema:
+            type: integer
       content:
         application/json:
           schema:
@@ -752,6 +1283,11 @@ components:
         - timeout
         - service_unavailable
         - internal
+
+    Money:
+      type: string
+      pattern: '^\d+\.\d{2}$'
+      examples: ['450.00']
 
     PageMeta:
       type: object
@@ -1012,3 +1548,420 @@ components:
                     maximum: 100
                   seat_type:
                     $ref: '#/components/schemas/SeatType'
+
+    SessionMovie:
+      type: object
+      required: [id, title, duration_min, age_rating]
+      properties:
+        id:
+          type: integer
+          format: int32
+        title:
+          type: string
+        duration_min:
+          type: integer
+          format: int32
+        age_rating:
+          $ref: '#/components/schemas/AgeRating'
+    SessionHall:
+      type: object
+      required: [id, name, hall_type]
+      properties:
+        id:
+          type: integer
+          format: int32
+        name:
+          type: string
+        hall_type:
+          $ref: '#/components/schemas/HallType'
+    Session:
+      type: object
+      required: [id, starts_at, ends_at, base_price, movie, hall]
+      properties:
+        id:
+          type: integer
+          format: int32
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+          description: Конец фильма, без 15 минут на уборку зала
+        base_price:
+          $ref: '#/components/schemas/Money'
+        free_seats:
+          type: integer
+          format: int32
+          description: Только в афише
+        movie:
+          $ref: '#/components/schemas/SessionMovie'
+        hall:
+          $ref: '#/components/schemas/SessionHall'
+    SessionInput:
+      type: object
+      required: [movie_id, hall_id, starts_at, base_price]
+      properties:
+        movie_id:
+          type: integer
+          format: int32
+          minimum: 1
+        hall_id:
+          type: integer
+          format: int32
+          minimum: 1
+        starts_at:
+          type: string
+          format: date-time
+          description: В будущем
+        base_price:
+          type: [string, number]
+          description: Строка или число больше нуля, не больше двух знаков после точки и не больше 999999.99
+          examples: ['450.00']
+
+    SeatStatus:
+      type: string
+      enum: [free, sold, locked, mine]
+      description: '`locked` — место держит другой покупатель, `mine` — вы'
+    Seat:
+      type: object
+      required: [id, row, number, seat_type, price, status]
+      properties:
+        id:
+          type: integer
+          format: int32
+        row:
+          type: integer
+          format: int32
+        number:
+          type: integer
+          format: int32
+        seat_type:
+          $ref: '#/components/schemas/SeatType'
+        price:
+          $ref: '#/components/schemas/Money'
+        status:
+          $ref: '#/components/schemas/SeatStatus'
+    SeatMap:
+      type: object
+      required: [session_id, seats]
+      properties:
+        session_id:
+          type: integer
+          format: int32
+        seats:
+          type: array
+          items:
+            $ref: '#/components/schemas/Seat'
+    SeatIDs:
+      type: array
+      minItems: 1
+      maxItems: 10
+      uniqueItems: true
+      items:
+        type: integer
+        format: int32
+        minimum: 1
+    Cart:
+      type: object
+      required: [session_id, seats, total, expires_at, expires_in]
+      properties:
+        session_id:
+          type: integer
+          format: int32
+        seats:
+          type: array
+          items:
+            type: object
+            required: [seat_id, price]
+            properties:
+              seat_id:
+                type: integer
+                format: int32
+              price:
+                $ref: '#/components/schemas/Money'
+        total:
+          $ref: '#/components/schemas/Money'
+        expires_at:
+          type: string
+          format: date-time
+        expires_in:
+          type: integer
+          description: Сколько секунд осталось; для таймера, часы клиента могут спешить
+
+    Ticket:
+      type: object
+      required: [id, seat_id, row, number, seat_type, price, status]
+      properties:
+        id:
+          type: integer
+          format: int32
+        seat_id:
+          type: integer
+          format: int32
+        row:
+          type: integer
+          format: int32
+        number:
+          type: integer
+          format: int32
+        seat_type:
+          $ref: '#/components/schemas/SeatType'
+        price:
+          $ref: '#/components/schemas/Money'
+        status:
+          type: string
+          enum: [active, refunded]
+    Order:
+      type: object
+      required: [id, status, created_at, total, refundable, session, tickets]
+      properties:
+        id:
+          type: integer
+          format: int32
+        status:
+          type: string
+          enum: [pending, paid, cancelled, refunded]
+        created_at:
+          type: string
+          format: date-time
+        total:
+          $ref: '#/components/schemas/Money'
+        refundable:
+          type: boolean
+          description: Можно ли вернуть заказ сейчас
+        session:
+          type: object
+          required: [id, starts_at, ends_at, movie, hall]
+          properties:
+            id:
+              type: integer
+              format: int32
+            starts_at:
+              type: string
+              format: date-time
+            ends_at:
+              type: string
+              format: date-time
+            movie:
+              $ref: '#/components/schemas/SessionMovie'
+            hall:
+              $ref: '#/components/schemas/SessionHall'
+        tickets:
+          type: array
+          items:
+            $ref: '#/components/schemas/Ticket'
+    OrderPage:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/Order'
+
+    ReportSQL:
+      type: object
+      required: [sql]
+      properties:
+        sql:
+          type: string
+          description: Текст выполненного запроса
+    CustomerTicketsReport:
+      allOf:
+        - $ref: '#/components/schemas/ReportSQL'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              type: array
+              items:
+                type: object
+                required: [full_name, order_id, ticket_id, session_id, seat_id, price]
+                properties:
+                  full_name:
+                    type: string
+                  order_id:
+                    type: integer
+                    format: int32
+                  ticket_id:
+                    type: integer
+                    format: int32
+                  session_id:
+                    type: integer
+                    format: int32
+                  seat_id:
+                    type: integer
+                    format: int32
+                  price:
+                    $ref: '#/components/schemas/Money'
+    MovieRevenueReport:
+      allOf:
+        - $ref: '#/components/schemas/ReportSQL'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              type: array
+              items:
+                type: object
+                required: [id, title, tickets_sold, revenue]
+                properties:
+                  id:
+                    type: integer
+                    format: int32
+                  title:
+                    type: string
+                  tickets_sold:
+                    type: integer
+                    format: int64
+                  revenue:
+                    $ref: '#/components/schemas/Money'
+    CustomerContactsReport:
+      allOf:
+        - $ref: '#/components/schemas/ReportSQL'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              type: array
+              items:
+                type: object
+                required: [id, full_name, email]
+                properties:
+                  id:
+                    type: integer
+                    format: int32
+                  full_name:
+                    type: string
+                  email:
+                    type: string
+                    format: email
+    HallRevenueReport:
+      allOf:
+        - $ref: '#/components/schemas/ReportSQL'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              type: array
+              items:
+                type: object
+                required: [id, name, tickets, revenue, avg_price]
+                properties:
+                  id:
+                    type: integer
+                    format: int32
+                  name:
+                    type: string
+                  tickets:
+                    type: integer
+                    format: int64
+                  revenue:
+                    $ref: '#/components/schemas/Money'
+                  avg_price:
+                    $ref: '#/components/schemas/Money'
+    SeatTypeSalesReport:
+      allOf:
+        - $ref: '#/components/schemas/ReportSQL'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              type: array
+              items:
+                type: object
+                required: [seat_type, sold, revenue]
+                properties:
+                  seat_type:
+                    $ref: '#/components/schemas/SeatType'
+                  sold:
+                    type: integer
+                    format: int64
+                  revenue:
+                    $ref: '#/components/schemas/Money'
+    TopCustomersReport:
+      allOf:
+        - $ref: '#/components/schemas/ReportSQL'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              type: array
+              items:
+                type: object
+                required: [place, id, full_name, email, spent]
+                properties:
+                  place:
+                    type: integer
+                    format: int64
+                  id:
+                    type: integer
+                    format: int32
+                  full_name:
+                    type: string
+                  email:
+                    type: string
+                    format: email
+                  spent:
+                    $ref: '#/components/schemas/Money'
+    OccupancyReport:
+      allOf:
+        - $ref: '#/components/schemas/ReportSQL'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              type: object
+              required: [session_id, title, hall, starts_at, occupancy, free_seats]
+              properties:
+                session_id:
+                  type: integer
+                  format: int32
+                title:
+                  type: string
+                hall:
+                  type: string
+                starts_at:
+                  type: string
+                  format: date-time
+                occupancy:
+                  type: string
+                  pattern: '^\d+\.\d$'
+                  description: Процент проданных мест
+                  examples: ['12.5']
+                free_seats:
+                  type: integer
+                  format: int64
+    PriceLogReport:
+      allOf:
+        - $ref: '#/components/schemas/ReportSQL'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              type: array
+              items:
+                type: object
+                required: [id, session_id, title, starts_at, old_price, new_price, changed_at]
+                properties:
+                  id:
+                    type: integer
+                    format: int32
+                  session_id:
+                    type: integer
+                    format: int32
+                  title:
+                    type: string
+                  starts_at:
+                    type: string
+                    format: date-time
+                  old_price:
+                    $ref: '#/components/schemas/Money'
+                  new_price:
+                    $ref: '#/components/schemas/Money'
+                  changed_at:
+                    type: string
+                    format: date-time
