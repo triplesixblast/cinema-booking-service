@@ -104,10 +104,7 @@ func (h *sessionHandler) list(c *echo.Context) error {
 	}
 	var day time.Time
 	if req.Date != "" {
-		var err error
-		if day, err = time.Parse(time.DateOnly, req.Date); err != nil {
-			return &validationError{fields: map[string]string{"date": "Дата в формате ГГГГ-ММ-ДД"}}
-		}
+		day, _ = time.Parse(time.DateOnly, req.Date) // формат уже проверил валидатор
 	}
 	sessions, err := h.sessions.Sessions(c.Request().Context(), domain.SessionQuery{Day: day, MovieID: req.MovieID})
 	if err != nil {
