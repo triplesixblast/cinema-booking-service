@@ -8,6 +8,7 @@ import { AfishaMovie } from '../components/AfishaMovie'
 import { LoadError } from '../components/LoadError'
 import { TopWeek } from '../components/TopWeek'
 import { dayKey, week, type Day } from '../lib/days'
+import { groupBy } from '../lib/groupBy'
 
 type AfishaSession = components['schemas']['AfishaSession']
 
@@ -45,6 +46,7 @@ function Schedule({ days, sessions, requested }: { days: Day[]; sessions: Afisha
   const byDay = groupBy(sessions, (s) => dayKey(new Date(s.starts_at)))
   // без даты в адресе открываем первый день, на который есть сеансы
   const selected = days.find((d) => d.key === requested) ?? days.find((d) => byDay.has(d.key)) ?? days[0]
+  // сеансы пришли по времени, и фильмы идут по первому сеансу дня
   const movies = [...groupBy(byDay.get(selected?.key ?? '') ?? [], (s) => s.movie.id).values()]
 
   return (
@@ -96,19 +98,4 @@ function DayTabs({ days, selected, withSessions }: { days: Day[]; selected: stri
       })}
     </nav>
   )
-}
-
-// groupBy сохраняет порядок: сеансы пришли по времени, и фильмы идут по первому сеансу дня
-function groupBy<T, K>(items: T[], key: (item: T) => K): Map<K, [T, ...T[]]> {
-  const groups = new Map<K, [T, ...T[]]>()
-  for (const item of items) {
-    const k = key(item)
-    const group = groups.get(k)
-    if (group) {
-      group.push(item)
-    } else {
-      groups.set(k, [item])
-    }
-  }
-  return groups
 }

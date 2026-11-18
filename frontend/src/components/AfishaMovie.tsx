@@ -1,13 +1,13 @@
 import { useQuery } from '@tanstack/react-query'
+import { Link } from 'react-router'
 
 import { api } from '../api/client'
 import { unwrap } from '../api/errors'
 import type { components } from '../api/schema'
-import { formatDuration, formatPrice, formatTime, plural } from '../lib/format'
+import { formatDuration, formatHall, formatPrice, formatTime, plural } from '../lib/format'
 
 type AfishaSession = components['schemas']['AfishaSession']
 type SessionMovie = components['schemas']['SessionMovie']
-type SessionHall = components['schemas']['SessionHall']
 
 export function AfishaMovie({ movie, sessions }: { movie: SessionMovie; sessions: AfishaSession[] }) {
   // жанров и описания в афише нет, карточка дозагружает их сама
@@ -42,23 +42,21 @@ export function AfishaMovie({ movie, sessions }: { movie: SessionMovie; sessions
 function SessionChip({ session }: { session: AfishaSession }) {
   const soldOut = session.free_seats === 0
   return (
-    <li
-      className={`w-36 rounded-lg border px-3 py-2 ${soldOut ? 'border-neutral-800 text-neutral-500' : 'border-neutral-700 bg-neutral-900'}`}
-    >
-      <div className="flex items-baseline justify-between gap-2">
-        <span className="text-lg font-semibold tabular-nums">{formatTime(session.starts_at)}</span>
-        <span className="text-xs text-neutral-400">{hallLabel(session.hall)}</span>
-      </div>
-      {/* у VIP и диванов цена выше, базовая — самая низкая */}
-      <p className="mt-0.5 text-sm">от {formatPrice(session.base_price)}</p>
-      <p className={`text-xs ${soldOut ? '' : 'text-neutral-400'}`}>
-        {soldOut ? 'мест нет' : plural(session.free_seats, 'место', 'места', 'мест')}
-      </p>
+    <li>
+      <Link
+        to={`/sessions/${String(session.id)}`}
+        className={`block w-36 rounded-lg border px-3 py-2 transition ${soldOut ? 'border-neutral-800 text-neutral-500 hover:border-neutral-700' : 'border-neutral-700 bg-neutral-900 hover:border-red-500'}`}
+      >
+        <span className="flex items-baseline justify-between gap-2">
+          <span className="text-lg font-semibold tabular-nums">{formatTime(session.starts_at)}</span>
+          <span className="text-xs text-neutral-400">{formatHall(session.hall)}</span>
+        </span>
+        {/* у VIP и диванов цена выше, базовая — самая низкая */}
+        <span className="mt-0.5 block text-sm">от {formatPrice(session.base_price)}</span>
+        <span className={`block text-xs ${soldOut ? '' : 'text-neutral-400'}`}>
+          {soldOut ? 'мест нет' : plural(session.free_seats, 'место', 'места', 'мест')}
+        </span>
+      </Link>
     </li>
   )
-}
-
-// у зала IMAX имя совпадает с форматом, второй раз его не пишем
-function hallLabel(hall: SessionHall): string {
-  return hall.name === hall.hall_type ? hall.name : `${hall.name} · ${hall.hall_type}`
 }

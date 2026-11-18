@@ -1,6 +1,13 @@
+import type { components } from '../api/schema'
 import { cinemaTimeZone } from './days'
 
 const timeFormat = new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit', timeZone: cinemaTimeZone })
+const dateFormat = new Intl.DateTimeFormat('ru-RU', {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+  timeZone: cinemaTimeZone,
+})
 const priceFormat = new Intl.NumberFormat('ru-RU', {
   style: 'currency',
   currency: 'RUB',
@@ -20,6 +27,16 @@ export function formatDuration(minutes: number): string {
 
 export function formatTime(iso: string): string {
   return timeFormat.format(new Date(iso))
+}
+
+// formatDate — «четверг, 19 ноября»
+export function formatDate(iso: string): string {
+  return dateFormat.format(new Date(iso))
+}
+
+// у зала IMAX имя совпадает с форматом, второй раз его не пишем
+export function formatHall(hall: components['schemas']['SessionHall']): string {
+  return hall.name === hall.hall_type ? hall.name : `${hall.name} · ${hall.hall_type}`
 }
 
 // цена приходит строкой с копейками, здесь её только показывают
