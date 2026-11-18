@@ -25,7 +25,6 @@ var (
 		BasePrice: decimal.RequireFromString("350"),
 		Movie:     domain.SessionMovie{ID: 2, Title: "Кот в большом городе", DurationMin: 95, AgeRating: "0+"},
 		Hall:      domain.SessionHall{ID: 1, Name: "Зал 1", Type: domain.Hall2D},
-		FreeSeats: 93,
 	}
 )
 
@@ -37,9 +36,9 @@ type fakeSessionService struct {
 	input  *domain.SessionInput
 }
 
-func (f *fakeSessionService) Sessions(_ context.Context, q domain.SessionQuery) ([]domain.Session, error) {
+func (f *fakeSessionService) Sessions(_ context.Context, q domain.SessionQuery) ([]domain.AfishaSession, error) {
 	f.called, f.query = true, q
-	return []domain.Session{testSession}, f.err
+	return []domain.AfishaSession{{Session: testSession, FreeSeats: 93}}, f.err
 }
 
 func (f *fakeSessionService) Session(_ context.Context, id int32) (domain.Session, error) {

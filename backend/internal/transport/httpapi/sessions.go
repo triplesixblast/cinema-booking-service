@@ -17,7 +17,7 @@ import (
 var maxBasePrice = decimal.RequireFromString("999999.99")
 
 type SessionService interface {
-	Sessions(ctx context.Context, q domain.SessionQuery) ([]domain.Session, error)
+	Sessions(ctx context.Context, q domain.SessionQuery) ([]domain.AfishaSession, error)
 	Session(ctx context.Context, id int32) (domain.Session, error)
 	CreateSession(ctx context.Context, in domain.SessionInput) (domain.Session, error)
 	UpdateSession(ctx context.Context, id int32, in domain.SessionInput) (domain.Session, error)
@@ -66,7 +66,6 @@ type sessionResponse struct {
 	StartsAt  time.Time            `json:"starts_at"`
 	EndsAt    time.Time            `json:"ends_at"`
 	BasePrice string               `json:"base_price"`
-	FreeSeats *int32               `json:"free_seats,omitempty"`
 	Movie     sessionMovieResponse `json:"movie"`
 	Hall      sessionHallResponse  `json:"hall"`
 }
@@ -87,11 +86,14 @@ func toSessionResponse(s domain.Session) sessionResponse {
 	}
 }
 
+type afishaItemResponse struct {
+	sessionResponse
+	FreeSeats int32 `json:"free_seats"`
+}
+
 // в афише есть число свободных мест, в карточке его нет: карточка кэшируется на час
-func toAfishaItem(s domain.Session) sessionResponse {
-	r := toSessionResponse(s)
-	r.FreeSeats = &s.FreeSeats
-	return r
+func toAfishaItem(s domain.AfishaSession) afishaItemResponse {
+	return afishaItemResponse{sessionResponse: toSessionResponse(s.Session), FreeSeats: s.FreeSeats}
 }
 
 func (h *sessionHandler) list(c *echo.Context) error {
@@ -107,7 +109,7 @@ func (h *sessionHandler) list(c *echo.Context) error {
 	if err != nil {
 		return err
 	}
-	return c.JSON(http.StatusOK, itemsResponse[sessionResponse]{Items: mapSlice(sessions, toAfishaItem)})
+	return c.JSON(http.StatusOK, itemsResponse[afishaItemResponse]{Items: mapSlice(sessions, toAfishaItem)})
 }
 
 func (h *sessionHandler) get(c *echo.Context) error {

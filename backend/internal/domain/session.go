@@ -12,7 +12,12 @@ type Session struct {
 	BasePrice decimal.Decimal
 	Movie     SessionMovie
 	Hall      SessionHall
-	FreeSeats int32 // считается только в афише
+}
+
+// AfishaSession — сеанс в афише вместе с числом свободных мест
+type AfishaSession struct {
+	Session
+	FreeSeats int32
 }
 
 // EndsAt — конец фильма, без 15 минут на уборку зала

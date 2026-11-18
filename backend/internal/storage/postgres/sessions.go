@@ -16,7 +16,7 @@ func NewSessions(db *DB) *Sessions {
 	return &Sessions{db: db}
 }
 
-func (r *Sessions) List(ctx context.Context, f domain.SessionFilter) ([]domain.Session, error) {
+func (r *Sessions) List(ctx context.Context, f domain.SessionFilter) ([]domain.AfishaSession, error) {
 	var movieID *int32
 	if f.MovieID != 0 {
 		movieID = &f.MovieID
@@ -29,15 +29,17 @@ func (r *Sessions) List(ctx context.Context, f domain.SessionFilter) ([]domain.S
 	if err != nil {
 		return nil, fmt.Errorf("list sessions: %w", mapError(err))
 	}
-	sessions := make([]domain.Session, len(rows))
+	sessions := make([]domain.AfishaSession, len(rows))
 	for i := range rows {
 		row := &rows[i]
-		sessions[i] = domain.Session{
-			ID:        row.ID,
-			StartsAt:  row.StartsAt,
-			BasePrice: row.BasePrice,
-			Movie:     domain.SessionMovie{ID: row.MovieID, Title: row.Title, DurationMin: row.DurationMin, AgeRating: row.AgeRating},
-			Hall:      domain.SessionHall{ID: row.HallID, Name: row.HallName, Type: domain.HallType(row.HallType)},
+		sessions[i] = domain.AfishaSession{
+			Session: domain.Session{
+				ID:        row.ID,
+				StartsAt:  row.StartsAt,
+				BasePrice: row.BasePrice,
+				Movie:     domain.SessionMovie{ID: row.MovieID, Title: row.Title, DurationMin: row.DurationMin, AgeRating: row.AgeRating},
+				Hall:      domain.SessionHall{ID: row.HallID, Name: row.HallName, Type: domain.HallType(row.HallType)},
+			},
 			FreeSeats: row.FreeSeats,
 		}
 	}

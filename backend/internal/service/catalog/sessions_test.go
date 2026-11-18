@@ -40,9 +40,9 @@ type fakeSessions struct {
 	byHall  map[int32][]int32
 }
 
-func (f *fakeSessions) List(_ context.Context, flt domain.SessionFilter) ([]domain.Session, error) {
+func (f *fakeSessions) List(_ context.Context, flt domain.SessionFilter) ([]domain.AfishaSession, error) {
 	f.filter = flt
-	return []domain.Session{testSession}, nil
+	return []domain.AfishaSession{{Session: testSession}}, nil
 }
 
 func (f *fakeSessions) ByID(_ context.Context, id int32) (domain.Session, error) {

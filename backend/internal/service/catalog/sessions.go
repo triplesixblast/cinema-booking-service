@@ -16,7 +16,7 @@ const (
 )
 
 type SessionRepository interface {
-	List(ctx context.Context, f domain.SessionFilter) ([]domain.Session, error)
+	List(ctx context.Context, f domain.SessionFilter) ([]domain.AfishaSession, error)
 	ByID(ctx context.Context, id int32) (domain.Session, error)
 	Create(ctx context.Context, in domain.SessionInput) (domain.Session, error)
 	Update(ctx context.Context, id int32, in domain.SessionInput) (domain.Session, error)
@@ -32,7 +32,7 @@ type SessionCache interface {
 }
 
 // Sessions — афиша: сеансы выбранного дня по поясу кинотеатра или неделя от текущего момента
-func (s *Service) Sessions(ctx context.Context, q domain.SessionQuery) ([]domain.Session, error) {
+func (s *Service) Sessions(ctx context.Context, q domain.SessionQuery) ([]domain.AfishaSession, error) {
 	f := domain.SessionFilter{MovieID: q.MovieID}
 	if q.Day.IsZero() {
 		f.From = s.now()
