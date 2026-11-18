@@ -59,8 +59,8 @@ func (c *SoldSeats) Set(ctx context.Context, sessionID int32, seatIDs []int32) e
 }
 
 // Reconcile сверяет множество с тем, что вернёт load, и исправляет его. множество, которого нет
-// в кэше. если покупка или возврат изменили его, пока шла сверка, оно не трогается:
-// иначе старые данные затёрли бы свежее место.
+// в кэше, не создаётся. если покупка или возврат изменили его, пока шла сверка, оно не трогается:
+// иначе старые данные затёрли бы свежее место
 func (c *SoldSeats) Reconcile(ctx context.Context, sessionID int32, load func(context.Context) ([]int32, error)) (bool, error) {
 	key := soldKey(sessionID)
 	fixed := false

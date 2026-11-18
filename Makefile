@@ -2,6 +2,7 @@ SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
 BACKEND := backend
+WEB     := frontend
 IMAGE   ?= cinema-backend:dev
 
 GOLANGCI_VERSION ?= v2.14.0
@@ -28,7 +29,7 @@ LOAD_ENV = saved="$$(export -p)"; set -a; [ -f .env ] && . ./.env; set +a; eval 
 # с SELinux (Fedora) ryuk, который убирает контейнеры тестов, без privileged не видит docker.sock
 INTEGRATION = cd $(BACKEND) && TESTCONTAINERS_RYUK_CONTAINER_PRIVILEGED=true go test -tags integration
 
-.PHONY: help up up-obs down reset logs run build migrate migrate-down migrate-status seed sqlc test test-integration bench cover lint openapi-lint fmt docker-build
+.PHONY: help up up-obs down reset logs run app-up app-logs app-down build migrate migrate-down migrate-status seed sqlc test test-integration bench cover lint openapi-lint fmt docker-build web-install web web-types web-lint web-build
 
 help: ## список команд
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  \033[36m%-17s\033[0m %s\n", $$1, $$2}'
@@ -53,6 +54,17 @@ logs: ## логи контейнеров
 # HTTP_ADDR=:8081 make run
 run: build ## собрать и запустить бэкенд локально с настройками из .env
 	@$(LOAD_ENV); exec ./$(BACKEND)/bin/server
+
+# app-up возвращает терминал, процессы работают в фоне до make app-down
+app-up: up-obs build ## поднять базы, Prometheus и Grafana, бэкенд и фронтенд в фоне
+	@./scripts/app.sh up
+
+app-logs: ## логи бэкенда и фронтенда, запущенных через make app-up
+	@./scripts/app.sh logs
+
+app-down: ## остановить бэкенд, фронтенд и контейнеры, данные сохраняются
+	@./scripts/app.sh down
+	docker compose --profile observability down
 
 build: ## собрать бинарники server и migrate в backend/bin
 	cd $(BACKEND) && CGO_ENABLED=0 go build -trimpath -o bin/ ./cmd/...
@@ -95,3 +107,19 @@ openapi-lint: ## проверить спецификацию OpenAPI
 
 docker-build: ## собрать Docker-образ бэкенда
 	docker build -t $(IMAGE) $(BACKEND)
+
+web-install: ## поставить зависимости фронтенда
+	cd $(WEB) && npm ci
+
+# BACKEND_URL=http://localhost:8081 make web
+web: ## фронтенд на localhost:5173, запросы к /api уходят на бэкенд из make run
+	cd $(WEB) && npm run dev
+
+web-types: ## сгенерировать типы API фронтенда из спецификации OpenAPI
+	cd $(WEB) && npm run gen:api
+
+web-lint: ## eslint и проверка типов фронтенда
+	cd $(WEB) && npm run lint
+
+web-build: ## собрать фронтенд в frontend/dist
+	cd $(WEB) && npm run build

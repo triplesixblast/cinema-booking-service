@@ -8,12 +8,10 @@ import (
 
 type requestIDKey struct{}
 
-// WithRequestID кладёт request id в контекст
 func WithRequestID(ctx context.Context, id string) context.Context {
 	return context.WithValue(ctx, requestIDKey{}, id)
 }
 
-// RequestID достаёт request id из контекста
 func RequestID(ctx context.Context) string {
 	id, _ := ctx.Value(requestIDKey{}).(string)
 	return id
