@@ -33,7 +33,7 @@ func testConfig() Config {
 	}
 }
 
-func newTestServer(t *testing.T, cfg Config, checks map[string]Checker) (*Server, *bytes.Buffer) {
+func newTestServer(t *testing.T, cfg Config, checks map[string]Check) (*Server, *bytes.Buffer) {
 	t.Helper()
 	var logs bytes.Buffer
 	return NewServer(cfg, logging.New(&logs, slog.LevelDebug), Deps{Checks: checks}), &logs
@@ -57,9 +57,9 @@ func decodeJSON[T any](t *testing.T, rec *httptest.ResponseRecorder) T {
 	return v
 }
 
-func okCheck() Checker { return CheckFunc(func(context.Context) error { return nil }) }
-func failCheck() Checker {
-	return CheckFunc(func(context.Context) error { return errors.New("connection refused") })
+func okCheck() Check { return func(context.Context) error { return nil } }
+func failCheck() Check {
+	return func(context.Context) error { return errors.New("connection refused") }
 }
 
 func TestHealthz(t *testing.T) {
@@ -74,7 +74,7 @@ func TestHealthz(t *testing.T) {
 func TestReadyz(t *testing.T) {
 	tests := []struct {
 		name       string
-		checks     map[string]Checker
+		checks     map[string]Check
 		drain      bool
 		wantCode   int
 		wantStatus string
@@ -82,21 +82,21 @@ func TestReadyz(t *testing.T) {
 	}{
 		{
 			name:       "all dependencies up",
-			checks:     map[string]Checker{"postgres": okCheck(), "redis": okCheck()},
+			checks:     map[string]Check{"postgres": okCheck(), "redis": okCheck()},
 			wantCode:   http.StatusOK,
 			wantStatus: statusOK,
 			wantChecks: map[string]string{"postgres": statusOK, "redis": statusOK},
 		},
 		{
 			name:       "one dependency down",
-			checks:     map[string]Checker{"postgres": okCheck(), "redis": failCheck()},
+			checks:     map[string]Check{"postgres": okCheck(), "redis": failCheck()},
 			wantCode:   http.StatusServiceUnavailable,
 			wantStatus: statusUnavailable,
 			wantChecks: map[string]string{"postgres": statusOK, "redis": statusFail},
 		},
 		{
 			name:       "shutting down",
-			checks:     map[string]Checker{"postgres": okCheck()},
+			checks:     map[string]Check{"postgres": okCheck()},
 			drain:      true,
 			wantCode:   http.StatusServiceUnavailable,
 			wantStatus: statusDraining,
@@ -118,7 +118,7 @@ func TestReadyz(t *testing.T) {
 }
 
 func TestReadyzDoesNotLeakErrorDetails(t *testing.T) {
-	s, logs := newTestServer(t, testConfig(), map[string]Checker{"redis": failCheck()})
+	s, logs := newTestServer(t, testConfig(), map[string]Check{"redis": failCheck()})
 
 	rec := do(t, s, http.MethodGet, "/readyz", nil)
 

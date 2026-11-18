@@ -34,7 +34,7 @@ type Config struct {
 }
 
 type Deps struct {
-	Checks   map[string]Checker
+	Checks   map[string]Check
 	Auth     AuthService
 	Catalog  CatalogService
 	Sessions SessionService
@@ -50,7 +50,7 @@ type Server struct {
 	log      *slog.Logger
 	echo     *echo.Echo
 	srv      *http.Server
-	checks   map[string]Checker
+	checks   map[string]Check
 	draining atomic.Bool
 	streams  chan struct{} // закрывается при остановке и завершает потоки SSE
 }

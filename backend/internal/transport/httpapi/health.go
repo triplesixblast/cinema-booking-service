@@ -12,16 +12,7 @@ import (
 
 const readinessTimeout = 2 * time.Second
 
-// Checker проверяет, доступна ли зависимость
-type Checker interface {
-	Check(ctx context.Context) error
-}
-
-// CheckFunc позволяет передать обычную функцию как Checker
-type CheckFunc func(ctx context.Context) error
-
-// Check вызывает f(ctx).
-func (f CheckFunc) Check(ctx context.Context) error { return f(ctx) }
+type Check func(ctx context.Context) error
 
 const (
 	statusOK          = "ok"
@@ -57,7 +48,7 @@ func (s *Server) readyz(c *echo.Context) error {
 	)
 	for name, check := range s.checks {
 		wg.Go(func() {
-			err := check.Check(ctx)
+			err := check(ctx)
 			mu.Lock()
 			defer mu.Unlock()
 			if err != nil {

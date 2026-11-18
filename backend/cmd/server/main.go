@@ -135,9 +135,9 @@ func run() error {
 		SSEHeartbeat:      cfg.HTTP.SSEHeartbeat,
 		CORSOrigins:       cfg.HTTP.CORSOrigins,
 	}, log, httpapi.Deps{
-		Checks: map[string]httpapi.Checker{
-			"postgres": httpapi.CheckFunc(pool.Ping),
-			"redis":    httpapi.CheckFunc(func(ctx context.Context) error { return rdb.Ping(ctx).Err() }),
+		Checks: map[string]httpapi.Check{
+			"postgres": pool.Ping,
+			"redis":    func(ctx context.Context) error { return rdb.Ping(ctx).Err() },
 		},
 		Auth:     authService,
 		Catalog:  catalogService,
