@@ -122,11 +122,7 @@ func (h *authHandler) logout(c *echo.Context) error {
 	return c.NoContent(http.StatusNoContent)
 }
 
-func (h *authHandler) me(c *echo.Context) error {
-	p, ok := principalFrom(c)
-	if !ok {
-		return domain.ErrUnauthenticated
-	}
+func (h *authHandler) me(c *echo.Context, p domain.Principal) error {
 	customer, err := h.auth.Customer(c.Request().Context(), p.CustomerID)
 	if err != nil {
 		return err
@@ -224,4 +220,15 @@ func requireRole(roles ...domain.Role) echo.MiddlewareFunc {
 func principalFrom(c *echo.Context) (domain.Principal, bool) {
 	p, ok := c.Get(principalKey).(domain.Principal)
 	return p, ok
+}
+
+// withPrincipal ставится на маршрут за authenticate и передаёт обработчику, кто выполняет запрос
+func withPrincipal(h func(c *echo.Context, p domain.Principal) error) echo.HandlerFunc {
+	return func(c *echo.Context) error {
+		p, ok := principalFrom(c)
+		if !ok {
+			return domain.ErrUnauthenticated
+		}
+		return h(c, p)
+	}
 }

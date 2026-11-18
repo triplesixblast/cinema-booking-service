@@ -21,9 +21,9 @@ type orderHandler struct {
 }
 
 func (h *orderHandler) routes(g *echo.Group, customer echo.MiddlewareFunc) {
-	g.POST("/orders/checkout", h.checkout, customer)
-	g.GET("/orders/my", h.myOrders, customer)
-	g.POST("/orders/:id/refund", h.refund, customer)
+	g.POST("/orders/checkout", withPrincipal(h.checkout), customer)
+	g.GET("/orders/my", withPrincipal(h.myOrders), customer)
+	g.POST("/orders/:id/refund", withPrincipal(h.refund), customer)
 }
 
 type checkoutRequest struct {
@@ -82,11 +82,7 @@ func toOrderResponse(o domain.Order, now time.Time) orderResponse {
 	}
 }
 
-func (h *orderHandler) checkout(c *echo.Context) error {
-	p, ok := principalFrom(c)
-	if !ok {
-		return domain.ErrUnauthenticated
-	}
+func (h *orderHandler) checkout(c *echo.Context, p domain.Principal) error {
 	key := c.Request().Header.Get(headerIdempotencyKey)
 	if !validHeaderToken(key) {
 		return &validationError{fields: map[string]string{
@@ -109,11 +105,7 @@ func (h *orderHandler) checkout(c *echo.Context) error {
 	return c.JSON(http.StatusCreated, toOrderResponse(order, time.Now()))
 }
 
-func (h *orderHandler) myOrders(c *echo.Context) error {
-	p, ok := principalFrom(c)
-	if !ok {
-		return domain.ErrUnauthenticated
-	}
+func (h *orderHandler) myOrders(c *echo.Context, p domain.Principal) error {
 	q, err := bindList(c)
 	if err != nil {
 		return err
@@ -126,11 +118,7 @@ func (h *orderHandler) myOrders(c *echo.Context) error {
 	return c.JSON(http.StatusOK, toPage(page, q, func(o domain.Order) orderResponse { return toOrderResponse(o, now) }))
 }
 
-func (h *orderHandler) refund(c *echo.Context) error {
-	p, ok := principalFrom(c)
-	if !ok {
-		return domain.ErrUnauthenticated
-	}
+func (h *orderHandler) refund(c *echo.Context, p domain.Principal) error {
 	orderID, err := pathID(c)
 	if err != nil {
 		return err

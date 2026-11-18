@@ -24,9 +24,9 @@ type bookingHandler struct {
 
 func (h *bookingHandler) routes(g *echo.Group, guest, customer echo.MiddlewareFunc) {
 	g.GET("/sessions/:id/seats", h.seats, guest)
-	g.POST("/sessions/:id/lock", h.lock, customer)
-	g.DELETE("/sessions/:id/lock", h.unlock, customer)
-	g.GET("/checkout", h.checkout, customer)
+	g.POST("/sessions/:id/lock", withPrincipal(h.lock), customer)
+	g.DELETE("/sessions/:id/lock", withPrincipal(h.unlock), customer)
+	g.GET("/checkout", withPrincipal(h.checkout), customer)
 }
 
 type lockRequest struct {
@@ -97,11 +97,7 @@ func (h *bookingHandler) seats(c *echo.Context) error {
 	return c.JSON(http.StatusOK, seatMapResponse{SessionID: sessionID, Seats: mapSlice(states, toSeatResponse)})
 }
 
-func (h *bookingHandler) lock(c *echo.Context) error {
-	p, ok := principalFrom(c)
-	if !ok {
-		return domain.ErrUnauthenticated
-	}
+func (h *bookingHandler) lock(c *echo.Context, p domain.Principal) error {
 	sessionID, err := pathID(c)
 	if err != nil {
 		return err
@@ -117,11 +113,7 @@ func (h *bookingHandler) lock(c *echo.Context) error {
 	return c.JSON(http.StatusOK, toCartResponse(cart))
 }
 
-func (h *bookingHandler) unlock(c *echo.Context) error {
-	p, ok := principalFrom(c)
-	if !ok {
-		return domain.ErrUnauthenticated
-	}
+func (h *bookingHandler) unlock(c *echo.Context, p domain.Principal) error {
 	sessionID, err := pathID(c)
 	if err != nil {
 		return err
@@ -132,11 +124,7 @@ func (h *bookingHandler) unlock(c *echo.Context) error {
 	return c.NoContent(http.StatusNoContent)
 }
 
-func (h *bookingHandler) checkout(c *echo.Context) error {
-	p, ok := principalFrom(c)
-	if !ok {
-		return domain.ErrUnauthenticated
-	}
+func (h *bookingHandler) checkout(c *echo.Context, p domain.Principal) error {
 	cart, found, err := h.booking.Cart(c.Request().Context(), p.CustomerID)
 	if err != nil {
 		return err

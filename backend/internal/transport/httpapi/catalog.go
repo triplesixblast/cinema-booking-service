@@ -66,8 +66,8 @@ func (h *catalogHandler) routes(g *echo.Group, admin ...echo.MiddlewareFunc) {
 
 	g.GET("/customers", h.listCustomers, admin...)
 	g.GET("/customers/:id", h.customer, admin...)
-	g.PUT("/customers/:id", h.updateCustomer, admin...)
-	g.DELETE("/customers/:id", h.deleteCustomer, admin...)
+	g.PUT("/customers/:id", withPrincipal(h.updateCustomer), admin...)
+	g.DELETE("/customers/:id", withPrincipal(h.deleteCustomer), admin...)
 }
 
 type listRequest struct {

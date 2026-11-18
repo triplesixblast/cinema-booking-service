@@ -39,11 +39,7 @@ func (h *catalogHandler) customer(c *echo.Context) error {
 	return c.JSON(http.StatusOK, toCustomerResponse(customer))
 }
 
-func (h *catalogHandler) updateCustomer(c *echo.Context) error {
-	actor, ok := principalFrom(c)
-	if !ok {
-		return domain.ErrUnauthenticated
-	}
+func (h *catalogHandler) updateCustomer(c *echo.Context, actor domain.Principal) error {
 	id, err := pathID(c)
 	if err != nil {
 		return err
@@ -64,11 +60,7 @@ func (h *catalogHandler) updateCustomer(c *echo.Context) error {
 	return c.JSON(http.StatusOK, toCustomerResponse(customer))
 }
 
-func (h *catalogHandler) deleteCustomer(c *echo.Context) error {
-	actor, ok := principalFrom(c)
-	if !ok {
-		return domain.ErrUnauthenticated
-	}
+func (h *catalogHandler) deleteCustomer(c *echo.Context, actor domain.Principal) error {
 	id, err := pathID(c)
 	if err != nil {
 		return err
