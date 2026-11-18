@@ -131,16 +131,7 @@ func (h *authHandler) me(c *echo.Context, p domain.Principal) error {
 }
 
 func (h *authHandler) respondWithTokens(c *echo.Context, status int, res auth.Result) error {
-	c.SetCookie(&http.Cookie{
-		Name:     refreshCookieName,
-		Value:    res.RefreshToken,
-		Path:     refreshCookiePath,
-		Expires:  res.RefreshExpiresAt,
-		MaxAge:   int(time.Until(res.RefreshExpiresAt).Seconds()),
-		HttpOnly: true,
-		Secure:   true,
-		SameSite: http.SameSiteStrictMode,
-	})
+	c.SetCookie(newRefreshCookie(res.RefreshToken, res.RefreshExpiresAt, int(time.Until(res.RefreshExpiresAt).Seconds())))
 	c.Response().Header().Set(echo.HeaderCacheControl, "no-store")
 	return c.JSON(status, tokenResponse{
 		AccessToken: res.AccessToken,
@@ -151,14 +142,21 @@ func (h *authHandler) respondWithTokens(c *echo.Context, status int, res auth.Re
 }
 
 func (h *authHandler) clearRefreshCookie(c *echo.Context) {
-	c.SetCookie(&http.Cookie{
+	c.SetCookie(newRefreshCookie("", time.Time{}, -1))
+}
+
+// newRefreshCookie с maxAge -1 удаляет cookie в браузере
+func newRefreshCookie(value string, expires time.Time, maxAge int) *http.Cookie {
+	return &http.Cookie{
 		Name:     refreshCookieName,
+		Value:    value,
 		Path:     refreshCookiePath,
-		MaxAge:   -1,
+		Expires:  expires,
+		MaxAge:   maxAge,
 		HttpOnly: true,
 		Secure:   true,
 		SameSite: http.SameSiteStrictMode,
-	})
+	}
 }
 
 func (h *authHandler) refreshToken(c *echo.Context) string {

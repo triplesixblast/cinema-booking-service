@@ -14,7 +14,7 @@ import (
 func TestScriptsBuildSameKeys(t *testing.T) {
 	assert.Equal(t, "seat_lock:4:12", seatLockKey(4, 12))
 	for name, src := range map[string]string{"lock": scripts.LockSeats(), "release": scripts.ReleaseSeats()} {
-		assert.Contains(t, src, `'seat_lock:' .. `, name)
+		assert.Contains(t, src, "'"+seatLockPrefix+"' .. ", name)
 		assert.Contains(t, src, `'`+cartSessionField+`'`, name)
 	}
 }

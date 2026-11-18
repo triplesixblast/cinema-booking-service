@@ -97,13 +97,8 @@ func (c *SoldSeats) Reconcile(ctx context.Context, sessionID int32, load func(co
 }
 
 func replaceSold(ctx context.Context, p goredis.Pipeliner, key string, seatIDs []int32) {
-	members := make([]any, 0, len(seatIDs)+1)
-	members = append(members, soldSentinel)
-	for _, id := range seatIDs {
-		members = append(members, id)
-	}
 	p.Del(ctx, key)
-	p.SAdd(ctx, key, members...)
+	p.SAdd(ctx, key, append([]any{soldSentinel}, idArgs(seatIDs)...)...)
 	p.Expire(ctx, key, soldTTL)
 }
 
@@ -111,15 +106,19 @@ func sameSeats(a, b []int32) bool {
 	return slices.Equal(slices.Sorted(slices.Values(a)), slices.Sorted(slices.Values(b)))
 }
 
+func idArgs(ids []int32) []any {
+	args := make([]any, len(ids))
+	for i, id := range ids {
+		args[i] = id
+	}
+	return args
+}
+
 func (c *SoldSeats) Add(ctx context.Context, sessionID int32, seatIDs []int32) error {
 	if len(seatIDs) == 0 {
 		return nil
 	}
-	args := make([]any, len(seatIDs))
-	for i, id := range seatIDs {
-		args[i] = id
-	}
-	if err := c.add.Run(ctx, c.rdb, []string{soldKey(sessionID)}, args...).Err(); err != nil {
+	if err := c.add.Run(ctx, c.rdb, []string{soldKey(sessionID)}, idArgs(seatIDs)...).Err(); err != nil {
 		return fmt.Errorf("add sold seats of session %d: %w", sessionID, err)
 	}
 	return nil
@@ -130,11 +129,7 @@ func (c *SoldSeats) Remove(ctx context.Context, sessionID int32, seatIDs []int32
 	if len(seatIDs) == 0 {
 		return nil
 	}
-	members := make([]any, len(seatIDs))
-	for i, id := range seatIDs {
-		members[i] = id
-	}
-	if err := c.rdb.SRem(ctx, soldKey(sessionID), members...).Err(); err != nil {
+	if err := c.rdb.SRem(ctx, soldKey(sessionID), idArgs(seatIDs)...).Err(); err != nil {
 		return fmt.Errorf("remove sold seats of session %d: %w", sessionID, err)
 	}
 	return nil

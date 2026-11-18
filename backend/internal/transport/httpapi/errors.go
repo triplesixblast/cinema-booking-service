@@ -36,11 +36,17 @@ type apiError struct {
 	retryAfter time.Duration
 }
 
+var (
+	apiNotFound     = apiError{status: http.StatusNotFound, code: "not_found", message: "Ресурс не найден"}
+	apiUnauthorized = apiError{status: http.StatusUnauthorized, code: "unauthorized", message: "Требуется вход в систему"}
+	apiForbidden    = apiError{status: http.StatusForbidden, code: "forbidden", message: "Недостаточно прав"}
+)
+
 var domainErrors = []struct {
 	err error
 	api apiError
 }{
-	{domain.ErrNotFound, apiError{status: http.StatusNotFound, code: "not_found", message: "Ресурс не найден"}},
+	{domain.ErrNotFound, apiNotFound},
 	{domain.ErrInvalidInput, apiError{status: http.StatusBadRequest, code: "invalid_input", message: "Некорректные данные"}},
 	{domain.ErrAlreadyExists, apiError{status: http.StatusConflict, code: "already_exists", message: "Такая запись уже есть"}},
 	{domain.ErrHasDependents, apiError{status: http.StatusConflict, code: "has_dependents", message: "Запись используется в других данных, удалить её нельзя"}},
@@ -59,8 +65,8 @@ var domainErrors = []struct {
 	{domain.ErrOrderNotRefundable, apiError{status: http.StatusConflict, code: "order_not_refundable", message: "Заказ не оплачен или уже возвращён"}},
 	{domain.ErrInvalidCredentials, apiError{status: http.StatusUnauthorized, code: "invalid_credentials", message: "Неверный email или пароль"}},
 	{domain.ErrTokenExpired, apiError{status: http.StatusUnauthorized, code: "token_expired", message: "Срок действия входа истёк"}},
-	{domain.ErrUnauthenticated, apiError{status: http.StatusUnauthorized, code: "unauthorized", message: "Требуется вход в систему"}},
-	{domain.ErrForbidden, apiError{status: http.StatusForbidden, code: "forbidden", message: "Недостаточно прав"}},
+	{domain.ErrUnauthenticated, apiUnauthorized},
+	{domain.ErrForbidden, apiForbidden},
 	{domain.ErrSelfAction, apiError{status: http.StatusForbidden, code: "self_action_forbidden", message: "Нельзя удалить свою учётную запись или снять с себя роль администратора"}},
 }
 
@@ -94,11 +100,11 @@ func fromStatus(status int) apiError {
 	case http.StatusBadRequest:
 		return apiError{status: status, code: "bad_request", message: "Некорректный запрос"}
 	case http.StatusUnauthorized:
-		return apiError{status: status, code: "unauthorized", message: "Требуется вход в систему"}
+		return apiUnauthorized
 	case http.StatusForbidden:
-		return apiError{status: status, code: "forbidden", message: "Недостаточно прав"}
+		return apiForbidden
 	case http.StatusNotFound:
-		return apiError{status: status, code: "not_found", message: "Ресурс не найден"}
+		return apiNotFound
 	case http.StatusMethodNotAllowed:
 		return apiError{status: status, code: "method_not_allowed", message: "Метод не поддерживается"}
 	case http.StatusRequestEntityTooLarge:

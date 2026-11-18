@@ -1,5 +1,13 @@
 -- +goose Up
--- сеансы в одном зале не должны пересекаться (длительность фильма + 15 минут на уборку).
+-- конец сеанса для проверки пересечений: длительность фильма плюс 15 минут на уборку зала
+-- +goose StatementBegin
+CREATE OR REPLACE FUNCTION session_end(p_starts_at TIMESTAMP, p_duration_min INT)
+RETURNS TIMESTAMP LANGUAGE sql IMMUTABLE AS $$
+    SELECT p_starts_at + (p_duration_min + 15) * INTERVAL '1 minute';
+$$;
+-- +goose StatementEnd
+
+-- сеансы в одном зале не должны пересекаться.
 -- две транзакции не видят незакоммиченные сеансы друг друга, поэтому строка зала
 -- блокируется, и сеансы одного зала добавляются и переносятся по очереди
 -- +goose StatementBegin
@@ -9,7 +17,7 @@ DECLARE
 BEGIN
     PERFORM 1 FROM halls WHERE id = NEW.hall_id FOR NO KEY UPDATE;
 
-    SELECT NEW.starts_at + (m.duration_min + 15) * INTERVAL '1 minute'
+    SELECT session_end(NEW.starts_at, m.duration_min)
       INTO new_end
       FROM movies m WHERE m.id = NEW.movie_id;
 
@@ -20,7 +28,7 @@ BEGIN
          WHERE s.hall_id = NEW.hall_id
            AND s.id <> COALESCE(NEW.id, -1)
            AND s.starts_at < new_end
-           AND NEW.starts_at < s.starts_at + (m.duration_min + 15) * INTERVAL '1 minute'
+           AND NEW.starts_at < session_end(s.starts_at, m.duration_min)
     ) THEN
         RAISE EXCEPTION 'Сеанс пересекается с другим сеансом в зале %', NEW.hall_id
             USING ERRCODE = 'P0101';
@@ -247,3 +255,4 @@ DROP FUNCTION trg_ticket_before_insert();
 DROP FUNCTION seat_price(NUMERIC, seat_type);
 DROP TRIGGER session_overlap ON sessions;
 DROP FUNCTION trg_check_session_overlap();
+DROP FUNCTION session_end(TIMESTAMP, INT);

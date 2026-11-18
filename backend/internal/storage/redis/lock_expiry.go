@@ -114,7 +114,7 @@ func withExpiredEvents(flags string) string {
 }
 
 func parseSeatLockKey(key string) (sessionID, seatID int32, ok bool) {
-	rest, ok := strings.CutPrefix(key, "seat_lock:")
+	rest, ok := strings.CutPrefix(key, seatLockPrefix)
 	if !ok {
 		return 0, 0, false
 	}

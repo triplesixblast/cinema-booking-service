@@ -10,9 +10,9 @@ BEGIN
           JOIN sessions o  ON o.hall_id = s.hall_id AND o.id <> s.id
           JOIN movies   om ON om.id = o.movie_id
          WHERE s.movie_id = NEW.id
-           AND s.starts_at + (NEW.duration_min + 15) * INTERVAL '1 minute' > now()
-           AND s.starts_at < o.starts_at + (om.duration_min + 15) * INTERVAL '1 minute'
-           AND o.starts_at < s.starts_at + (NEW.duration_min + 15) * INTERVAL '1 minute'
+           AND session_end(s.starts_at, NEW.duration_min) > now()
+           AND s.starts_at < session_end(o.starts_at, om.duration_min)
+           AND o.starts_at < session_end(s.starts_at, NEW.duration_min)
     ) THEN
         RAISE EXCEPTION 'С новой длительностью сеансы фильма % пересекаются с другими сеансами', NEW.id
             USING ERRCODE = 'P0101';

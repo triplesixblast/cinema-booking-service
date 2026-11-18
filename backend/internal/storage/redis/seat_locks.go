@@ -20,10 +20,11 @@ import (
 const (
 	lockOwnerPrefix  = "customer:"
 	cartSessionField = "session"
+	seatLockPrefix   = "seat_lock:"
 )
 
 func seatLockKey(sessionID, seatID int32) string {
-	return fmt.Sprintf("seat_lock:%d:%d", sessionID, seatID)
+	return fmt.Sprintf(seatLockPrefix+"%d:%d", sessionID, seatID)
 }
 
 func cartKey(customerID int32) string {
