@@ -35,6 +35,14 @@ CREATE TRIGGER session_overlap
     FOR EACH ROW EXECUTE FUNCTION trg_check_session_overlap();
 
 
+-- цена места: базовая цена сеанса × коэффициент типа места
+-- +goose StatementBegin
+CREATE OR REPLACE FUNCTION seat_price(p_base_price NUMERIC, p_seat_type seat_type)
+RETURNS NUMERIC LANGUAGE sql STABLE AS $$
+    SELECT round(p_base_price * coef, 2) FROM seat_price_coef WHERE seat_type = p_seat_type;
+$$;
+-- +goose StatementEnd
+
 -- проверки при продаже билета + автоматический расчёт цены
 -- +goose StatementBegin
 CREATE OR REPLACE FUNCTION trg_ticket_before_insert() RETURNS trigger AS $$
@@ -61,8 +69,7 @@ BEGIN
     END IF;
 
     IF NEW.price IS NULL THEN
-        SELECT round(s_price * c.coef, 2) INTO NEW.price
-          FROM seat_price_coef c WHERE c.seat_type = st_type;
+        NEW.price := seat_price(s_price, st_type);
     END IF;
     RETURN NEW;
 END;
@@ -237,5 +244,6 @@ DROP TRIGGER recalc_order_total ON tickets;
 DROP FUNCTION trg_recalc_order_total();
 DROP TRIGGER ticket_before_insert ON tickets;
 DROP FUNCTION trg_ticket_before_insert();
+DROP FUNCTION seat_price(NUMERIC, seat_type);
 DROP TRIGGER session_overlap ON sessions;
 DROP FUNCTION trg_check_session_overlap();
