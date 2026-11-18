@@ -1,25 +1,32 @@
-import { useId, type InputHTMLAttributes, type ReactNode } from 'react'
+import {
+  useId,
+  type InputHTMLAttributes,
+  type ReactNode,
+  type SelectHTMLAttributes,
+  type TextareaHTMLAttributes,
+} from 'react'
 
 import type { ApiError } from '../api/errors'
 
-type FieldProps = InputHTMLAttributes<HTMLInputElement> & {
+export const controlClass =
+  'block w-full rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2 text-neutral-100 outline-none placeholder:text-neutral-500 focus:border-red-500 focus:ring-2 focus:ring-red-500/30 aria-invalid:border-red-500'
+
+type Labeled = {
   label: string
   error?: string | undefined
   hint?: string
 }
 
-export function Field({ label, error, hint, ...input }: FieldProps) {
+type ControlProps = { 'aria-invalid': true | undefined; 'aria-describedby': string | undefined; className: string }
+
+// LabeledControl — подпись и подсказка или ошибка под полем, общие для input, select и textarea
+function LabeledControl({ label, error, hint, control }: Labeled & { control: (props: ControlProps) => ReactNode }) {
   const noteId = useId()
   const note = error ?? hint
   return (
     <label className="block">
       <span className="mb-1.5 block text-sm text-neutral-300">{label}</span>
-      <input
-        {...input}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={note ? noteId : undefined}
-        className="block w-full rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2 text-neutral-100 outline-none placeholder:text-neutral-500 focus:border-red-500 focus:ring-2 focus:ring-red-500/30 aria-invalid:border-red-500"
-      />
+      {control({ 'aria-invalid': error ? true : undefined, 'aria-describedby': note ? noteId : undefined, className: controlClass })}
       {note && (
         <span id={noteId} className={`mt-1 block text-xs ${error ? 'text-red-400' : 'text-neutral-500'}`}>
           {note}
@@ -29,10 +36,36 @@ export function Field({ label, error, hint, ...input }: FieldProps) {
   )
 }
 
-export function Button({ kind = 'primary', ...props }: { kind?: 'primary' | 'secondary'; disabled: boolean; onClick: () => void; children: ReactNode }) {
+export function Field({ label, error, hint, ...input }: InputHTMLAttributes<HTMLInputElement> & Labeled) {
+  return <LabeledControl label={label} error={error} hint={hint} control={(props) => <input {...input} {...props} />} />
+}
+
+export function SelectField({ label, error, hint, ...select }: SelectHTMLAttributes<HTMLSelectElement> & Labeled) {
+  return <LabeledControl label={label} error={error} hint={hint} control={(props) => <select {...select} {...props} />} />
+}
+
+export function TextAreaField({ label, error, hint, ...area }: TextareaHTMLAttributes<HTMLTextAreaElement> & Labeled) {
+  return <LabeledControl label={label} error={error} hint={hint} control={(props) => <textarea {...area} {...props} />} />
+}
+
+type ButtonProps = {
+  kind?: 'primary' | 'secondary'
+  type?: 'button' | 'submit'
+  disabled?: boolean
+  onClick?: () => void
+  children: ReactNode
+}
+
+export function Button({ kind = 'primary', type = 'button', ...props }: ButtonProps) {
   const colors =
     kind === 'primary' ? 'bg-red-600 text-white hover:bg-red-500' : 'border border-neutral-700 text-neutral-200 hover:border-neutral-500'
-  return <button type="button" {...props} className={`rounded-lg px-4 py-2 font-medium transition disabled:cursor-wait disabled:opacity-60 ${colors}`} />
+  return (
+    <button
+      type={type}
+      {...props}
+      className={`rounded-lg px-4 py-2 font-medium transition disabled:cursor-not-allowed disabled:opacity-60 ${colors}`}
+    />
+  )
 }
 
 export function SubmitButton({ pending, children }: { pending: boolean; children: ReactNode }) {

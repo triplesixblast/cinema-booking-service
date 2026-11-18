@@ -12,17 +12,23 @@ export function Layout() {
   return (
     <div className="flex min-h-svh flex-col">
       <header className="sticky top-0 z-10 border-b border-neutral-800 bg-neutral-950/80 backdrop-blur">
-        <div className="mx-auto flex h-14 max-w-6xl items-center gap-4 px-4 sm:gap-8">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:h-14 sm:flex-nowrap sm:gap-x-8 sm:py-0">
           <Link to="/" className="text-base font-bold tracking-widest text-red-500 uppercase sm:text-lg">
             Кинотеатр
           </Link>
-          <nav className="flex gap-5 text-sm whitespace-nowrap">
+          {/* на телефоне ссылки не помещаются рядом с логотипом и уходят второй строкой */}
+          <nav className="order-last flex w-full gap-5 text-sm whitespace-nowrap sm:order-none sm:w-auto">
             <NavLink to="/" end className={navClass}>
               Афиша
             </NavLink>
             {session.status === 'signed-in' && (
               <NavLink to="/orders" className={navClass}>
                 Мои заказы
+              </NavLink>
+            )}
+            {session.status === 'signed-in' && session.customer.role === 'admin' && (
+              <NavLink to="/admin" className={navClass}>
+                Админка
               </NavLink>
             )}
           </nav>
@@ -55,9 +61,9 @@ function UserMenu() {
   }
   const { customer } = session
   return (
-    <div className="ml-auto flex min-w-0 items-center gap-4 text-sm">
-      {/* на телефоне места под имя нет, остаётся «Выйти» */}
-      <span className="hidden truncate text-neutral-300 sm:block">
+    // flex-1 — чтобы на телефоне имя сжималось рядом с логотипом, а не переносилось строкой ниже
+    <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-4 text-sm sm:flex-none">
+      <span className="truncate text-neutral-300">
         {customer.full_name}
         {customer.role === 'admin' && (
           <span className="ml-2 rounded bg-amber-500/15 px-1.5 py-0.5 text-xs text-amber-400">админ</span>
