@@ -10,7 +10,7 @@ import (
 )
 
 func TestSQLPasswordHashes(t *testing.T) {
-	hashes := regexp.MustCompile(`\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}`).FindAllString(SQL(), -1)
+	hashes := regexp.MustCompile(`\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}`).FindAllString(SQL, -1)
 	require.NotEmpty(t, hashes, "в сиде нет bcrypt-хешей")
 
 	for _, hash := range hashes {
@@ -20,5 +20,5 @@ func TestSQLPasswordHashes(t *testing.T) {
 }
 
 func TestSQLHasAdmin(t *testing.T) {
-	assert.Contains(t, SQL(), "admin@cinema.local")
+	assert.Contains(t, SQL, "admin@cinema.local")
 }

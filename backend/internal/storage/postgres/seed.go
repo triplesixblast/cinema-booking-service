@@ -41,7 +41,7 @@ func Seed(ctx context.Context, pool *pgxpool.Pool, log *slog.Logger) error {
 		if hasData {
 			return nil
 		}
-		if _, err := tx.Exec(ctx, seed.SQL()); err != nil {
+		if _, err := tx.Exec(ctx, seed.SQL); err != nil {
 			return fmt.Errorf("execute seed: %w", err)
 		}
 		seeded = true

@@ -1,11 +1,6 @@
 package migrations
 
-import (
-	"embed"
-	"io/fs"
-)
+import "embed"
 
 //go:embed *.sql
-var files embed.FS
-
-func FS() fs.FS { return files }
+var FS embed.FS

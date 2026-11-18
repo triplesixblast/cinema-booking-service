@@ -27,7 +27,7 @@ type SoldSeats struct {
 }
 
 func NewSoldSeats(rdb *goredis.Client) *SoldSeats {
-	return &SoldSeats{rdb: rdb, add: goredis.NewScript(scripts.AddSold())}
+	return &SoldSeats{rdb: rdb, add: goredis.NewScript(scripts.AddSold)}
 }
 
 // Get возвращает false, если множества нет в кэше

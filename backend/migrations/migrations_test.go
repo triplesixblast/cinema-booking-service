@@ -9,7 +9,7 @@ import (
 )
 
 func TestFSContainsMigrations(t *testing.T) {
-	files, err := fs.Glob(FS(), "*.sql")
+	files, err := fs.Glob(FS, "*.sql")
 	require.NoError(t, err)
 
 	assert.Contains(t, files, "00001_schema.sql", "без директивы //go:embed файлы не попадут в бинарник")

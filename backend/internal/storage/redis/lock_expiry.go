@@ -35,7 +35,7 @@ type LockExpiry struct {
 }
 
 func NewLockExpiry(rdb *goredis.Client, log *slog.Logger) *LockExpiry {
-	return &LockExpiry{rdb: rdb, publish: goredis.NewScript(scripts.PublishExpired()), log: log}
+	return &LockExpiry{rdb: rdb, publish: goredis.NewScript(scripts.PublishExpired), log: log}
 }
 
 // Listen работает, пока не отменён ctx. Redis не хранит уведомления: блокировки,

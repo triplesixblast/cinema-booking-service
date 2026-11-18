@@ -44,8 +44,8 @@ type SeatLocks struct {
 func NewSeatLocks(rdb *goredis.Client) *SeatLocks {
 	return &SeatLocks{
 		rdb:     rdb,
-		lock:    goredis.NewScript(scripts.LockSeats()),
-		release: goredis.NewScript(scripts.ReleaseSeats()),
+		lock:    goredis.NewScript(scripts.LockSeats),
+		release: goredis.NewScript(scripts.ReleaseSeats),
 	}
 }
 

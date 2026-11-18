@@ -4,19 +4,11 @@ import _ "embed"
 
 var (
 	//go:embed lock_seats.lua
-	lockSeats string
+	LockSeats string
 	//go:embed release_seats.lua
-	releaseSeats string
+	ReleaseSeats string
 	//go:embed add_sold.lua
-	addSold string
+	AddSold string
 	//go:embed publish_expired.lua
-	publishExpired string
+	PublishExpired string
 )
-
-func LockSeats() string { return lockSeats }
-
-func ReleaseSeats() string { return releaseSeats }
-
-func AddSold() string { return addSold }
-
-func PublishExpired() string { return publishExpired }
