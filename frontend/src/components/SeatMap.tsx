@@ -1,17 +1,24 @@
 import { useEffect, useRef } from 'react'
 
 import type { components } from '../api/schema'
-import { formatPrice } from '../lib/format'
+import { formatPrice, formatSeat } from '../lib/format'
 import { groupBy } from '../lib/groupBy'
 
 type Seat = components['schemas']['Seat']
 type SeatType = components['schemas']['SeatType']
-type SeatStatus = components['schemas']['SeatStatus']
+// selected — выбрано на странице, но ещё не забронировано
+type SeatView = components['schemas']['SeatStatus'] | 'selected'
 
 const seatTypes: SeatType[] = ['standard', 'vip', 'sofa']
 
 const typeNames: Record<SeatType, string> = { standard: 'Обычное', vip: 'VIP', sofa: 'Диван' }
-const statusNames: Record<SeatStatus, string> = { free: 'свободно', locked: 'занято', sold: 'продано', mine: 'ваше' }
+const viewNames: Record<SeatView, string> = {
+  free: 'свободно',
+  selected: 'выбрано',
+  mine: 'ваша бронь',
+  locked: 'занято',
+  sold: 'продано',
+}
 
 // свободное место окрашено по типу, остальные — по статусу
 const freeColors: Record<SeatType, string> = {
@@ -19,19 +26,32 @@ const freeColors: Record<SeatType, string> = {
   vip: 'border-amber-500 bg-amber-500/10 text-amber-200',
   sofa: 'border-violet-500 bg-violet-500/15 text-violet-200',
 }
-const takenColors: Record<Exclude<SeatStatus, 'free'>, string> = {
+const takenColors: Record<Exclude<SeatView, 'free'>, string> = {
+  selected: 'border-red-500 bg-red-500/25 text-red-100',
+  mine: 'border-red-500 bg-red-600 text-white',
   locked: 'border-sky-600 bg-sky-600/40 text-sky-100',
   sold: 'border-transparent bg-neutral-800 text-neutral-600',
-  mine: 'border-red-500 bg-red-600 text-white',
 }
 
-function seatColors(seat: Seat): string {
-  return seat.status === 'free' ? freeColors[seat.seat_type] : takenColors[seat.status]
+function seatView(seat: Seat, chosen: boolean): SeatView {
+  if (chosen) {
+    return seat.status === 'mine' ? 'mine' : 'selected'
+  }
+  // своё место, снятое с выбора, освободится при обновлении брони
+  return seat.status === 'mine' ? 'free' : seat.status
 }
 
 const seatShape = 'flex items-center justify-center rounded-t-lg rounded-b-sm border'
 
-export function SeatMap({ seats }: { seats: Seat[] }) {
+type SeatMapProps = {
+  seats: Seat[]
+  selected: ReadonlySet<number>
+  // без onToggle схему можно только смотреть
+  onToggle?: ((seat: Seat) => void) | undefined
+  canAdd: boolean
+}
+
+export function SeatMap({ seats, selected, onToggle, canAdd }: SeatMapProps) {
   const scroller = useRef<HTMLDivElement>(null)
   // на телефоне зал шире экрана: открываем его с середины, а не с левого края
   useEffect(() => {
@@ -53,10 +73,23 @@ export function SeatMap({ seats }: { seats: Seat[] }) {
               <RowNumber row={row} />
               <ul className="flex gap-1">
                 {rowSeats.map((seat) => {
-                  const label = `Ряд ${String(seat.row)}, место ${String(seat.number)}, ${typeNames[seat.seat_type]}, ${formatPrice(seat.price)}, ${statusNames[seat.status]}`
+                  const chosen = selected.has(seat.id)
+                  const view = seatView(seat, chosen)
+                  const label = `${formatSeat(seat)}, ${typeNames[seat.seat_type]}, ${formatPrice(seat.price)}, ${viewNames[view]}`
+                  const enabled = onToggle && (seat.status === 'free' || seat.status === 'mine') && (chosen || canAdd)
                   return (
-                    <li key={seat.id} title={label} aria-label={label} className={`${seatShape} size-7 text-[10px] ${seatColors(seat)}`}>
-                      {seat.number}
+                    <li key={seat.id}>
+                      <button
+                        type="button"
+                        title={label}
+                        aria-label={label}
+                        aria-pressed={onToggle ? chosen : undefined}
+                        disabled={!enabled}
+                        onClick={() => onToggle?.(seat)}
+                        className={`${seatShape} size-7 text-[10px] transition enabled:cursor-pointer enabled:hover:border-red-400 ${view === 'free' ? freeColors[seat.seat_type] : takenColors[view]}`}
+                      >
+                        {seat.number}
+                      </button>
                     </li>
                   )
                 })}
@@ -82,9 +115,10 @@ export function SeatLegend({ seats }: { seats: Seat[] }) {
       const price = prices.get(type)
       return price ? [{ key: type, colors: freeColors[type], label: `${typeNames[type]} · ${formatPrice(price)}` }] : []
     }),
+    { key: 'selected', colors: takenColors.selected, label: 'Выбрано' },
+    { key: 'mine', colors: takenColors.mine, label: 'Ваша бронь' },
     { key: 'locked', colors: takenColors.locked, label: 'Выбирают другие' },
     { key: 'sold', colors: takenColors.sold, label: 'Продано' },
-    { key: 'mine', colors: takenColors.mine, label: 'Ваши места' },
   ]
   return (
     <ul className="flex flex-wrap justify-center gap-x-5 gap-y-2 text-sm text-neutral-300">

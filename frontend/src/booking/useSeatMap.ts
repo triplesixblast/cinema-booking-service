@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 
 import { api } from '../api/client'
@@ -7,6 +7,7 @@ import type { components } from '../api/schema'
 import { useSession } from '../auth/useSession'
 
 type SeatMap = components['schemas']['SeatMap']
+type Seat = components['schemas']['Seat']
 type SeatStatus = components['schemas']['SeatStatus']
 type SeatEvent = { session_id: number; seat_ids: number[] }
 
@@ -20,8 +21,21 @@ const eventStatus = {
   seat_sold: 'sold',
 } as const satisfies Record<string, SeatStatus>
 
-function seatsKey(sessionId: number) {
+export function seatsKey(sessionId: number) {
   return ['sessions', sessionId, 'seats'] as const
+}
+
+// patchSeats меняет статусы мест во всех копиях схемы сеанса: у гостя и у клиента они разные
+export function patchSeats(queryClient: QueryClient, sessionId: number, next: (seat: Seat) => SeatStatus) {
+  queryClient.setQueriesData<SeatMap>({ queryKey: seatsKey(sessionId) }, (map) =>
+    map && {
+      ...map,
+      seats: map.seats.map((seat) => {
+        const status = next(seat)
+        return status === seat.status ? seat : { ...seat, status }
+      }),
+    },
+  )
 }
 
 // useSeatMap — схема зала, которую обновляют события SSE, а без них — опрос
@@ -51,8 +65,11 @@ export function useSeatMap(sessionId: number) {
     }
     for (const [type, status] of Object.entries(eventStatus)) {
       source.addEventListener(type, (event) => {
-        const { seat_ids } = JSON.parse(event.data as string) as SeatEvent
-        queryClient.setQueriesData<SeatMap>({ queryKey: seatsKey(sessionId) }, (old) => old && withStatus(old, seat_ids, status))
+        const changed = new Set((JSON.parse(event.data as string) as SeatEvent).seat_ids)
+        patchSeats(queryClient, sessionId, (seat) =>
+          // своя блокировка тоже приходит событием seat_locked, место остаётся mine
+          changed.has(seat.id) && !(status === 'locked' && seat.status === 'mine') ? status : seat.status,
+        )
       })
     }
     return () => {
@@ -61,15 +78,4 @@ export function useSeatMap(sessionId: number) {
   }, [sessionId, queryClient])
 
   return { map, live }
-}
-
-function withStatus(map: SeatMap, seatIds: number[], status: SeatStatus): SeatMap {
-  const changed = new Set(seatIds)
-  return {
-    ...map,
-    seats: map.seats.map((seat) =>
-      // своя блокировка тоже приходит событием seat_locked, место остаётся mine
-      !changed.has(seat.id) || (status === 'locked' && seat.status === 'mine') ? seat : { ...seat, status },
-    ),
-  }
 }

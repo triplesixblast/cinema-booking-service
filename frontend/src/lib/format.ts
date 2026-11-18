@@ -44,6 +44,16 @@ export function formatPrice(money: string): string {
   return priceFormat.format(Number(money))
 }
 
+// sumPrices — сумма для показа до брони; считаем в копейках, чтобы не копить ошибку дробей
+export function sumPrices(prices: string[]): string {
+  const kopecks = prices.reduce((sum, p) => sum + Math.round(Number(p) * 100), 0)
+  return (kopecks / 100).toFixed(2)
+}
+
+export function formatSeat(seat: { row: number; number: number }): string {
+  return `Ряд ${String(seat.row)}, место ${String(seat.number)}`
+}
+
 // plural — число со словом в нужной форме: 1 место, 3 места, 5 мест
 export function plural(n: number, one: string, few: string, many: string): string {
   switch (pluralRules.select(n)) {
