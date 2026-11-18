@@ -271,10 +271,16 @@ func (s *Service) publish(ctx context.Context, ev domain.SeatEvent) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), publishTimeout)
 	defer cancel()
 	if err := s.events.Publish(ctx, ev); err != nil {
-		s.log.WarnContext(ctx, "seat event publish failed",
-			slog.String("type", string(ev.Type)), slog.Int("session_id", int(ev.SessionID)), slog.Any("error", err))
-		s.metrics.RedisSyncFailed("seat_events")
+		s.syncFailed(ctx, "seat_events", "seat event publish failed", err,
+			slog.String("type", string(ev.Type)), slog.Int("session_id", int(ev.SessionID)))
 	}
+}
+
+// syncFailed пишет в лог и в метрику одну и ту же метку op
+func (s *Service) syncFailed(ctx context.Context, op, msg string, err error, attrs ...slog.Attr) {
+	attrs = append(attrs, slog.String("op", op), slog.Any("error", err))
+	s.log.LogAttrs(ctx, slog.LevelWarn, msg, attrs...)
+	s.metrics.RedisSyncFailed(op)
 }
 
 // проданное место остаётся проданным, даже если его блокировку ещё не сняли

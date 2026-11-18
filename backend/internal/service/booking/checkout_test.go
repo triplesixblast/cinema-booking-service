@@ -279,5 +279,8 @@ func TestCheckoutRedisFailuresAfterPurchase(t *testing.T) {
 		assert.Contains(t, f.logs.String(), msg)
 	}
 	assert.Equal(t, []string{"sold_seats", "seat_locks", "top_movies", "seat_events", "idempotency"}, f.metrics.syncFailed)
+	for _, op := range f.metrics.syncFailed {
+		assert.Contains(t, f.logs.String(), "op="+op, "в логе та же метка, что в метрике")
+	}
 	assert.Equal(t, 2, f.metrics.sold)
 }

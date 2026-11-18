@@ -39,8 +39,7 @@ func (s *Service) Checkout(ctx context.Context, in domain.CheckoutInput) (domain
 	if err != nil {
 		// ничего не куплено, тот же ключ можно прислать ещё раз
 		if err := s.idempotency.Forget(bg, in.CustomerID, in.IdempotencyKey); err != nil {
-			s.log.WarnContext(ctx, "idempotency key release failed", slog.Any("error", err))
-			s.metrics.RedisSyncFailed("idempotency")
+			s.syncFailed(ctx, "idempotency", "idempotency key release failed", err)
 		}
 		return domain.Order{}, err
 	}
@@ -89,17 +88,14 @@ func (s *Service) buy(ctx context.Context, in domain.CheckoutInput) (domain.Orde
 func (s *Service) syncSold(ctx context.Context, in domain.CheckoutInput, order domain.Order) {
 	session := slog.Int("session_id", int(in.SessionID))
 	if err := s.sold.Add(ctx, in.SessionID, in.SeatIDs); err != nil {
-		s.log.WarnContext(ctx, "sold seats update failed", session, slog.Any("error", err))
-		s.metrics.RedisSyncFailed("sold_seats")
+		s.syncFailed(ctx, "sold_seats", "sold seats update failed", err, session)
 	}
 	released, err := s.locks.Release(ctx, in.CustomerID, in.SessionID)
 	if err != nil {
-		s.log.WarnContext(ctx, "seat locks release failed", session, slog.Any("error", err))
-		s.metrics.RedisSyncFailed("seat_locks")
+		s.syncFailed(ctx, "seat_locks", "seat locks release failed", err, session)
 	}
 	if err := s.top.Add(ctx, order.CreatedAt.In(s.loc), order.Session.Movie.ID, len(order.Tickets)); err != nil {
-		s.log.WarnContext(ctx, "top movies update failed", session, slog.Any("error", err))
-		s.metrics.RedisSyncFailed("top_movies")
+		s.syncFailed(ctx, "top_movies", "top movies update failed", err, session)
 	}
 
 	// корзину могли поменять в другой вкладке, такие места освободились, а не продались
@@ -115,8 +111,7 @@ func (s *Service) remember(ctx context.Context, in domain.CheckoutInput, fingerp
 		err = s.idempotency.Save(ctx, in.CustomerID, in.IdempotencyKey, rec, idempotencyResultTTL)
 	}
 	if err != nil {
-		s.log.WarnContext(ctx, "idempotency result save failed", slog.Int("order_id", int(order.ID)), slog.Any("error", err))
-		s.metrics.RedisSyncFailed("idempotency")
+		s.syncFailed(ctx, "idempotency", "idempotency result save failed", err, slog.Int("order_id", int(order.ID)))
 	}
 }
 
