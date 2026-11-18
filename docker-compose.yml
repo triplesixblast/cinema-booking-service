@@ -72,18 +72,6 @@ services:
       interval: 5s
       retries: 10
 
-  # Приложение (FastAPI) — раскомментировать, когда появится папка app/
-  # app:
-  #   build: ./app
-  #   environment:
-  #     DATABASE_URL: postgresql://cinema:cinema@postgres:5432/cinema
-  #     REDIS_URL: redis://redis:6379/0
-  #   ports:
-  #     - "8000:8000"
-  #   depends_on:
-  #     postgres: { condition: service_healthy }
-  #     redis:    { condition: service_healthy }
-
 volumes:
   pg_data:
   redis_data:
