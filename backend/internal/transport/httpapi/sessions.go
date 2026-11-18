@@ -96,10 +96,7 @@ func toAfishaItem(s domain.Session) sessionResponse {
 
 func (h *sessionHandler) list(c *echo.Context) error {
 	var req afishaRequest
-	if err := echo.BindQueryParams(c, &req); err != nil {
-		return err
-	}
-	if err := c.Validate(&req); err != nil {
+	if err := bindQuery(c, &req); err != nil {
 		return err
 	}
 	var day time.Time

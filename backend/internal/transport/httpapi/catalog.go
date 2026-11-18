@@ -89,10 +89,7 @@ type itemsResponse[T any] struct {
 
 func bindList(c *echo.Context) (domain.ListQuery, error) {
 	req := listRequest{Limit: defaultPageLimit}
-	if err := echo.BindQueryParams(c, &req); err != nil {
-		return domain.ListQuery{}, err
-	}
-	if err := c.Validate(&req); err != nil {
+	if err := bindQuery(c, &req); err != nil {
 		return domain.ListQuery{}, err
 	}
 	return domain.ListQuery{Search: req.Search, Limit: req.Limit, Offset: req.Offset}, nil

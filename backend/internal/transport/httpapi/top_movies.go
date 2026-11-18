@@ -21,10 +21,7 @@ type topMovieResponse struct {
 
 func (h *catalogHandler) topMovies(c *echo.Context) error {
 	req := topMoviesRequest{Limit: defaultTopLimit}
-	if err := echo.BindQueryParams(c, &req); err != nil {
-		return err
-	}
-	if err := c.Validate(&req); err != nil {
+	if err := bindQuery(c, &req); err != nil {
 		return err
 	}
 	top, err := h.catalog.TopMovies(c.Request().Context(), req.Limit)

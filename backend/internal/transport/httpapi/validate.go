@@ -133,3 +133,10 @@ func bindAndValidate(c *echo.Context, req any) error {
 	}
 	return c.Validate(req)
 }
+
+func bindQuery(c *echo.Context, req any) error {
+	if err := echo.BindQueryParams(c, req); err != nil {
+		return err
+	}
+	return c.Validate(req)
+}
