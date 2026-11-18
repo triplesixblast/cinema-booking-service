@@ -97,13 +97,7 @@ func (r *Customers) Update(ctx context.Context, id int32, in domain.CustomerUpda
 
 func (r *Customers) Delete(ctx context.Context, id int32) error {
 	n, err := r.db.queries(ctx).DeleteCustomer(ctx, id)
-	if err != nil {
-		return fmt.Errorf("delete customer %d: %w", id, mapDeleteError(err))
-	}
-	if n == 0 {
-		return fmt.Errorf("delete customer %d: %w", id, domain.ErrNotFound)
-	}
-	return nil
+	return execByID("delete", "customer", id, n, mapDeleteError(err))
 }
 
 func toCustomer(row sqlcgen.Customer) domain.Customer {

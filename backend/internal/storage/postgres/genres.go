@@ -54,11 +54,5 @@ func (r *Genres) Update(ctx context.Context, id int32, name string) (domain.Genr
 
 func (r *Genres) Delete(ctx context.Context, id int32) error {
 	n, err := r.db.queries(ctx).DeleteGenre(ctx, id)
-	if err != nil {
-		return fmt.Errorf("delete genre %d: %w", id, mapDeleteError(err))
-	}
-	if n == 0 {
-		return fmt.Errorf("delete genre %d: %w", id, domain.ErrNotFound)
-	}
-	return nil
+	return execByID("delete", "genre", id, n, mapDeleteError(err))
 }

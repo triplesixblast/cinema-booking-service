@@ -66,6 +66,17 @@ func mapDeleteError(err error) error {
 	return mapError(err)
 }
 
+// execByID разбирает итог UPDATE или DELETE по id: ни одной строки — записи с таким id нет
+func execByID(op, what string, id int32, n int64, err error) error {
+	if err == nil && n == 0 {
+		err = domain.ErrNotFound
+	}
+	if err != nil {
+		return fmt.Errorf("%s %s %d: %w", op, what, id, err)
+	}
+	return nil
+}
+
 func domainError(pgErr *pgconn.PgError) error {
 	switch pgErr.Code {
 	case codeUniqueViolation:

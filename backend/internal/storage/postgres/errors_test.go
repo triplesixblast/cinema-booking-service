@@ -72,3 +72,16 @@ func TestMapDeleteError(t *testing.T) {
 	require.ErrorIs(t, mapDeleteError(pgx.ErrNoRows), domain.ErrNotFound)
 	require.NoError(t, mapDeleteError(nil))
 }
+
+func TestExecByID(t *testing.T) {
+	require.NoError(t, execByID("delete", "genre", 5, 1, nil))
+
+	notFound := execByID("delete", "genre", 5, 0, nil)
+	require.ErrorIs(t, notFound, domain.ErrNotFound)
+	require.EqualError(t, notFound, "delete genre 5: not found")
+
+	failed := execByID("update", "movie", 7, 0, domain.ErrInvalidInput)
+	require.ErrorIs(t, failed, domain.ErrInvalidInput)
+	require.NotErrorIs(t, failed, domain.ErrNotFound, "ошибка запроса важнее нуля строк")
+	require.EqualError(t, failed, "update movie 7: invalid input")
+}

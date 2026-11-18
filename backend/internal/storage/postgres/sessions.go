@@ -86,11 +86,8 @@ func (r *Sessions) Update(ctx context.Context, id int32, in domain.SessionInput)
 			StartsAt:  in.StartsAt,
 			BasePrice: in.BasePrice,
 		})
-		if err != nil {
-			return fmt.Errorf("update session %d: %w", id, mapError(err))
-		}
-		if n == 0 {
-			return fmt.Errorf("update session %d: %w", id, domain.ErrNotFound)
+		if err := execByID("update", "session", id, n, mapError(err)); err != nil {
+			return err
 		}
 		session, err = r.ByID(ctx, id)
 		return err
@@ -100,13 +97,7 @@ func (r *Sessions) Update(ctx context.Context, id int32, in domain.SessionInput)
 
 func (r *Sessions) Delete(ctx context.Context, id int32) error {
 	n, err := r.db.queries(ctx).DeleteSession(ctx, id)
-	if err != nil {
-		return fmt.Errorf("delete session %d: %w", id, mapDeleteError(err))
-	}
-	if n == 0 {
-		return fmt.Errorf("delete session %d: %w", id, domain.ErrNotFound)
-	}
-	return nil
+	return execByID("delete", "session", id, n, mapDeleteError(err))
 }
 
 func (r *Sessions) IDsByMovie(ctx context.Context, movieID int32) ([]int32, error) {

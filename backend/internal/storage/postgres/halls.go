@@ -64,22 +64,13 @@ func (r *Halls) Create(ctx context.Context, in domain.HallInput, rows []domain.S
 // Update меняет название и тип зала, места остаются как были
 func (r *Halls) Update(ctx context.Context, id int32, in domain.HallInput) (domain.Hall, error) {
 	n, err := r.db.queries(ctx).UpdateHall(ctx, sqlcgen.UpdateHallParams{ID: id, Name: in.Name, HallType: string(in.Type)})
-	if err != nil {
-		return domain.Hall{}, fmt.Errorf("update hall %d: %w", id, mapError(err))
-	}
-	if n == 0 {
-		return domain.Hall{}, fmt.Errorf("update hall %d: %w", id, domain.ErrNotFound)
+	if err := execByID("update", "hall", id, n, mapError(err)); err != nil {
+		return domain.Hall{}, err
 	}
 	return r.ByID(ctx, id)
 }
 
 func (r *Halls) Delete(ctx context.Context, id int32) error {
 	n, err := r.db.queries(ctx).DeleteHall(ctx, id)
-	if err != nil {
-		return fmt.Errorf("delete hall %d: %w", id, mapDeleteError(err))
-	}
-	if n == 0 {
-		return fmt.Errorf("delete hall %d: %w", id, domain.ErrNotFound)
-	}
-	return nil
+	return execByID("delete", "hall", id, n, mapDeleteError(err))
 }

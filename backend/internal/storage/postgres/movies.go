@@ -118,11 +118,8 @@ func (r *Movies) Update(ctx context.Context, id int32, in domain.MovieInput) (do
 			ReleaseYear: nullIfZero(in.ReleaseYear),
 			Description: nullIfEmpty(in.Description),
 		})
-		if err != nil {
-			return fmt.Errorf("update movie %d: %w", id, mapError(err))
-		}
-		if n == 0 {
-			return fmt.Errorf("update movie %d: %w", id, domain.ErrNotFound)
+		if err := execByID("update", "movie", id, n, mapError(err)); err != nil {
+			return err
 		}
 		if err := q.DeleteMovieGenres(ctx, id); err != nil {
 			return fmt.Errorf("clear movie %d genres: %w", id, mapError(err))
@@ -138,13 +135,7 @@ func (r *Movies) Update(ctx context.Context, id int32, in domain.MovieInput) (do
 
 func (r *Movies) Delete(ctx context.Context, id int32) error {
 	n, err := r.db.queries(ctx).DeleteMovie(ctx, id)
-	if err != nil {
-		return fmt.Errorf("delete movie %d: %w", id, mapDeleteError(err))
-	}
-	if n == 0 {
-		return fmt.Errorf("delete movie %d: %w", id, domain.ErrNotFound)
-	}
-	return nil
+	return execByID("delete", "movie", id, n, mapDeleteError(err))
 }
 
 func (r *Movies) addGenres(ctx context.Context, movieID int32, genreIDs []int32) error {
