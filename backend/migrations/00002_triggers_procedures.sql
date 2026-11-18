@@ -1,10 +1,14 @@
 -- +goose Up
--- сеансы в одном зале не должны пересекаться (длительность фильма + 15 минут на уборку)
+-- сеансы в одном зале не должны пересекаться (длительность фильма + 15 минут на уборку).
+-- две транзакции не видят незакоммиченные сеансы друг друга, поэтому строка зала
+-- блокируется, и сеансы одного зала добавляются и переносятся по очереди
 -- +goose StatementBegin
 CREATE OR REPLACE FUNCTION trg_check_session_overlap() RETURNS trigger AS $$
 DECLARE
     new_end TIMESTAMP;
 BEGIN
+    PERFORM 1 FROM halls WHERE id = NEW.hall_id FOR NO KEY UPDATE;
+
     SELECT NEW.starts_at + (m.duration_min + 15) * INTERVAL '1 minute'
       INTO new_end
       FROM movies m WHERE m.id = NEW.movie_id;
@@ -18,7 +22,8 @@ BEGIN
            AND s.starts_at < new_end
            AND NEW.starts_at < s.starts_at + (m.duration_min + 15) * INTERVAL '1 minute'
     ) THEN
-        RAISE EXCEPTION 'Сеанс пересекается с другим сеансом в зале %', NEW.hall_id;
+        RAISE EXCEPTION 'Сеанс пересекается с другим сеансом в зале %', NEW.hall_id
+            USING ERRCODE = 'P0101';
     END IF;
     RETURN NEW;
 END;
@@ -46,11 +51,13 @@ BEGIN
       FROM seats WHERE id = NEW.seat_id;
 
     IF s_hall <> st_hall THEN
-        RAISE EXCEPTION 'Место % не находится в зале сеанса %', NEW.seat_id, NEW.session_id;
+        RAISE EXCEPTION 'Место % не находится в зале сеанса %', NEW.seat_id, NEW.session_id
+            USING ERRCODE = 'P0103';
     END IF;
 
     IF s_start <= now() THEN
-        RAISE EXCEPTION 'Сеанс % уже начался, продажа закрыта', NEW.session_id;
+        RAISE EXCEPTION 'Сеанс % уже начался, продажа закрыта', NEW.session_id
+            USING ERRCODE = 'P0102';
     END IF;
 
     IF NEW.price IS NULL THEN
@@ -137,18 +144,34 @@ END;
 $$;
 -- +goose StatementEnd
 
--- возврат заказа: разрешён не позже чем за час до начала сеанса
+-- возврат заказа: разрешён не позже чем за час до начала сеанса.
+-- возвращать можно только оплаченный заказ; FOR UPDATE ставит второй одновременный
+-- возврат в очередь, и после первого он увидит статус refunded
 -- +goose StatementBegin
 CREATE OR REPLACE PROCEDURE refund_order(p_order_id INT)
 LANGUAGE plpgsql AS $$
+DECLARE
+    o_status order_status;
 BEGIN
+    SELECT status INTO o_status FROM orders WHERE id = p_order_id FOR UPDATE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Заказ % не найден', p_order_id
+            USING ERRCODE = 'no_data_found';
+    END IF;
+
+    IF o_status <> 'paid' THEN
+        RAISE EXCEPTION 'Возврат невозможен: заказ % не оплачен или уже возвращён', p_order_id
+            USING ERRCODE = 'P0105';
+    END IF;
+
     IF EXISTS (
         SELECT 1 FROM tickets t
           JOIN sessions s ON s.id = t.session_id
          WHERE t.order_id = p_order_id
            AND s.starts_at - now() < INTERVAL '1 hour'
     ) THEN
-        RAISE EXCEPTION 'Возврат невозможен: до сеанса меньше часа';
+        RAISE EXCEPTION 'Возврат невозможен: до сеанса меньше часа'
+            USING ERRCODE = 'P0104';
     END IF;
 
     UPDATE tickets SET status = 'refunded' WHERE order_id = p_order_id;
