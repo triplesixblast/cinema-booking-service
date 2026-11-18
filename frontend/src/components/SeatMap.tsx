@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 
 import type { components } from '../api/schema'
-import { formatPrice, formatSeat } from '../lib/format'
+import { formatPrice, formatSeat, seatTypeNames } from '../lib/format'
 import { groupBy } from '../lib/groupBy'
 
 type Seat = components['schemas']['Seat']
@@ -11,7 +11,6 @@ type SeatView = components['schemas']['SeatStatus'] | 'selected'
 
 const seatTypes: SeatType[] = ['standard', 'vip', 'sofa']
 
-const typeNames: Record<SeatType, string> = { standard: 'Обычное', vip: 'VIP', sofa: 'Диван' }
 const viewNames: Record<SeatView, string> = {
   free: 'свободно',
   selected: 'выбрано',
@@ -75,7 +74,7 @@ export function SeatMap({ seats, selected, onToggle, canAdd }: SeatMapProps) {
                 {rowSeats.map((seat) => {
                   const chosen = selected.has(seat.id)
                   const view = seatView(seat, chosen)
-                  const label = `${formatSeat(seat)}, ${typeNames[seat.seat_type]}, ${formatPrice(seat.price)}, ${viewNames[view]}`
+                  const label = `${formatSeat(seat)}, ${seatTypeNames[seat.seat_type]}, ${formatPrice(seat.price)}, ${viewNames[view]}`
                   const enabled = onToggle && (seat.status === 'free' || seat.status === 'mine') && (chosen || canAdd)
                   return (
                     <li key={seat.id}>
@@ -113,7 +112,7 @@ export function SeatLegend({ seats }: { seats: Seat[] }) {
   const items = [
     ...seatTypes.flatMap((type) => {
       const price = prices.get(type)
-      return price ? [{ key: type, colors: freeColors[type], label: `${typeNames[type]} · ${formatPrice(price)}` }] : []
+      return price ? [{ key: type, colors: freeColors[type], label: `${seatTypeNames[type]} · ${formatPrice(price)}` }] : []
     }),
     { key: 'selected', colors: takenColors.selected, label: 'Выбрано' },
     { key: 'mine', colors: takenColors.mine, label: 'Ваша бронь' },

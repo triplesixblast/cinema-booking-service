@@ -12,7 +12,7 @@ import { BookingPanel, Card, maxSeats, OrderDone } from '../components/BookingPa
 import { LoadError } from '../components/LoadError'
 import { SeatLegend, SeatMap } from '../components/SeatMap'
 import { dayKey } from '../lib/days'
-import { formatDate, formatHall, formatTime, plural } from '../lib/format'
+import { formatShowtime, plural } from '../lib/format'
 import { ErrorPage } from './ErrorPage'
 
 export function SessionPage() {
@@ -42,7 +42,7 @@ function SessionView({ id }: { id: number }) {
     )
   }
 
-  const { movie, hall, starts_at, ends_at } = session.data
+  const { movie, starts_at } = session.data
   return (
     <>
       <Link to={`/?date=${dayKey(new Date(starts_at))}`} className="text-sm text-neutral-400 transition hover:text-white">
@@ -56,7 +56,7 @@ function SessionView({ id }: { id: number }) {
           </span>
         </div>
         <p className="mt-2 text-neutral-400 first-letter:uppercase">
-          {formatDate(starts_at)}, {formatTime(starts_at)}–{formatTime(ends_at)} · {formatHall(hall)}
+          {formatShowtime(session.data)}
         </p>
       </header>
       <Seats sessionId={id} startsAt={starts_at} />

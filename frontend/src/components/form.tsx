@@ -29,6 +29,12 @@ export function Field({ label, error, hint, ...input }: FieldProps) {
   )
 }
 
+export function Button({ kind = 'primary', ...props }: { kind?: 'primary' | 'secondary'; disabled: boolean; onClick: () => void; children: ReactNode }) {
+  const colors =
+    kind === 'primary' ? 'bg-red-600 text-white hover:bg-red-500' : 'border border-neutral-700 text-neutral-200 hover:border-neutral-500'
+  return <button type="button" {...props} className={`rounded-lg px-4 py-2 font-medium transition disabled:cursor-wait disabled:opacity-60 ${colors}`} />
+}
+
 export function SubmitButton({ pending, children }: { pending: boolean; children: ReactNode }) {
   return (
     <button

@@ -1,10 +1,11 @@
 import { useEffect, useEffectEvent, useState, type ReactNode } from 'react'
+import { Link } from 'react-router'
 
 import type { ApiError } from '../api/errors'
 import type { components } from '../api/schema'
 import type { Cart } from '../booking/useBooking'
 import { formatPrice, formatSeat, plural, sumPrices } from '../lib/format'
-import { FormError } from './form'
+import { Button, FormError } from './form'
 
 type Seat = components['schemas']['Seat']
 type Order = components['schemas']['Order']
@@ -99,6 +100,9 @@ export function OrderDone({ order }: { order: Order }) {
           </li>
         ))}
       </ul>
+      <Link to="/orders" className="mt-4 inline-block text-sm text-red-400 hover:text-red-300">
+        Мои заказы
+      </Link>
     </Card>
   )
 }
@@ -113,12 +117,6 @@ export function Card({ children }: { children: ReactNode }) {
 
 function Note({ children }: { children: ReactNode }) {
   return <p className="mt-3 text-sm text-amber-300">{children}</p>
-}
-
-function Button({ kind = 'primary', ...props }: { kind?: 'primary' | 'secondary'; disabled: boolean; onClick: () => void; children: ReactNode }) {
-  const colors =
-    kind === 'primary' ? 'bg-red-600 text-white hover:bg-red-500' : 'border border-neutral-700 text-neutral-200 hover:border-neutral-500'
-  return <button type="button" {...props} className={`rounded-lg px-4 py-2 font-medium transition disabled:cursor-wait disabled:opacity-60 ${colors}`} />
 }
 
 // таймер идёт от expires_in сервера, а не от expires_at: часы клиента могут спешить

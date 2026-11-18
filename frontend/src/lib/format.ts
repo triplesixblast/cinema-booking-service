@@ -8,6 +8,13 @@ const dateFormat = new Intl.DateTimeFormat('ru-RU', {
   month: 'long',
   timeZone: cinemaTimeZone,
 })
+const dateTimeFormat = new Intl.DateTimeFormat('ru-RU', {
+  day: 'numeric',
+  month: 'long',
+  hour: '2-digit',
+  minute: '2-digit',
+  timeZone: cinemaTimeZone,
+})
 const priceFormat = new Intl.NumberFormat('ru-RU', {
   style: 'currency',
   currency: 'RUB',
@@ -15,6 +22,12 @@ const priceFormat = new Intl.NumberFormat('ru-RU', {
   trailingZeroDisplay: 'stripIfInteger',
 })
 const pluralRules = new Intl.PluralRules('ru-RU')
+
+export const seatTypeNames: Record<components['schemas']['SeatType'], string> = {
+  standard: 'Обычное',
+  vip: 'VIP',
+  sofa: 'Диван',
+}
 
 export function formatDuration(minutes: number): string {
   const h = Math.floor(minutes / 60)
@@ -29,14 +42,19 @@ export function formatTime(iso: string): string {
   return timeFormat.format(new Date(iso))
 }
 
-// formatDate — «четверг, 19 ноября»
-export function formatDate(iso: string): string {
-  return dateFormat.format(new Date(iso))
+// formatDateTime — «18 ноября в 22:15»
+export function formatDateTime(iso: string): string {
+  return dateTimeFormat.format(new Date(iso))
 }
 
 // у зала IMAX имя совпадает с форматом, второй раз его не пишем
 export function formatHall(hall: components['schemas']['SessionHall']): string {
   return hall.name === hall.hall_type ? hall.name : `${hall.name} · ${hall.hall_type}`
+}
+
+// formatShowtime — «четверг, 19 ноября, 10:00–12:22 · IMAX»
+export function formatShowtime(s: { starts_at: string; ends_at: string; hall: components['schemas']['SessionHall'] }): string {
+  return `${dateFormat.format(new Date(s.starts_at))}, ${formatTime(s.starts_at)}–${formatTime(s.ends_at)} · ${formatHall(s.hall)}`
 }
 
 // цена приходит строкой с копейками, здесь её только показывают

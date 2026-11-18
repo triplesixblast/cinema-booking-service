@@ -64,9 +64,10 @@ export function useBooking(sessionId: number) {
     onSuccess: async () => {
       queryClient.setQueryData(cartKey, null)
       await patch((seat) => (seat.status === 'mine' ? 'sold' : seat.status))
-      // в афише и топе недели теперь другие цифры
+      // в афише и топе недели теперь другие цифры, в моих заказах — новый заказ
       void queryClient.invalidateQueries({ queryKey: ['sessions'] })
       void queryClient.invalidateQueries({ queryKey: ['top-movies'] })
+      void queryClient.invalidateQueries({ queryKey: ['orders'] })
     },
     onError: (err) => {
       if (err.code === 'lock_expired') {

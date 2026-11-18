@@ -8,6 +8,7 @@ function navClass({ isActive }: { isActive: boolean }) {
 }
 
 export function Layout() {
+  const session = useSession()
   return (
     <div className="flex min-h-svh flex-col">
       <header className="sticky top-0 z-10 border-b border-neutral-800 bg-neutral-950/80 backdrop-blur">
@@ -15,10 +16,15 @@ export function Layout() {
           <Link to="/" className="text-base font-bold tracking-widest text-red-500 uppercase sm:text-lg">
             Кинотеатр
           </Link>
-          <nav className="flex gap-5 text-sm">
+          <nav className="flex gap-5 text-sm whitespace-nowrap">
             <NavLink to="/" end className={navClass}>
               Афиша
             </NavLink>
+            {session.status === 'signed-in' && (
+              <NavLink to="/orders" className={navClass}>
+                Мои заказы
+              </NavLink>
+            )}
           </nav>
           <UserMenu />
         </div>
@@ -50,7 +56,8 @@ function UserMenu() {
   const { customer } = session
   return (
     <div className="ml-auto flex min-w-0 items-center gap-4 text-sm">
-      <span className="truncate text-neutral-300">
+      {/* на телефоне места под имя нет, остаётся «Выйти» */}
+      <span className="hidden truncate text-neutral-300 sm:block">
         {customer.full_name}
         {customer.role === 'admin' && (
           <span className="ml-2 rounded bg-amber-500/15 px-1.5 py-0.5 text-xs text-amber-400">админ</span>
