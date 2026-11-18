@@ -11,11 +11,6 @@ import (
 	"github.com/go-playground/validator/v10"
 )
 
-const (
-	EnvDev  = "dev"
-	EnvProd = "prod"
-)
-
 type Config struct {
 	Env      string     `env:"APP_ENV"      envDefault:"dev"           validate:"oneof=dev prod"`
 	LogLevel slog.Level `env:"LOG_LEVEL"    envDefault:"info"`
@@ -94,5 +89,3 @@ func parse(opts env.Options) (Config, error) {
 	cfg.Location = loc
 	return cfg, nil
 }
-
-func (c Config) IsDev() bool { return c.Env == EnvDev }

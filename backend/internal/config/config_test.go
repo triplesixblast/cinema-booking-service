@@ -31,8 +31,7 @@ func TestParseDefaults(t *testing.T) {
 	cfg, err := parseFrom(validVars(nil))
 	require.NoError(t, err)
 
-	assert.Equal(t, EnvDev, cfg.Env)
-	assert.True(t, cfg.IsDev())
+	assert.Equal(t, "dev", cfg.Env)
 	assert.Equal(t, slog.LevelInfo, cfg.LogLevel)
 	assert.False(t, cfg.MigrateOnStart)
 	assert.Equal(t, ":8080", cfg.HTTP.Addr)
@@ -66,7 +65,7 @@ func TestParseOverrides(t *testing.T) {
 	}))
 	require.NoError(t, err)
 
-	assert.False(t, cfg.IsDev())
+	assert.Equal(t, "prod", cfg.Env)
 	assert.Equal(t, slog.LevelDebug, cfg.LogLevel)
 	assert.True(t, cfg.MigrateOnStart)
 	assert.Equal(t, int32(25), cfg.Postgres.MaxConns)
