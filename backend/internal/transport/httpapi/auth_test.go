@@ -107,7 +107,7 @@ func postJSON(t *testing.T, s *Server, target, body string, cookies ...*http.Coo
 		req.AddCookie(c)
 	}
 	rec := httptest.NewRecorder()
-	s.Handler().ServeHTTP(rec, req)
+	s.echo.ServeHTTP(rec, req)
 	return rec
 }
 

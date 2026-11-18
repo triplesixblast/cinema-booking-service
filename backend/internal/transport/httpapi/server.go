@@ -123,9 +123,6 @@ func NewServer(cfg Config, log *slog.Logger, deps Deps) *Server {
 	return s
 }
 
-// Handler возвращает корневой обработчик.
-func (s *Server) Handler() http.Handler { return s.echo }
-
 func (s *Server) Run(ctx context.Context) error {
 	var lc net.ListenConfig
 	ln, err := lc.Listen(ctx, "tcp", s.cfg.Addr)

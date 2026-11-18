@@ -194,7 +194,7 @@ func send(t *testing.T, s *Server, method, target, body, token string) *httptest
 		req.Header.Set(echo.HeaderAuthorization, "Bearer "+token)
 	}
 	rec := httptest.NewRecorder()
-	s.Handler().ServeHTTP(rec, req)
+	s.echo.ServeHTTP(rec, req)
 	return rec
 }
 

@@ -46,7 +46,7 @@ func do(t *testing.T, s *Server, method, target string, header http.Header) *htt
 		req.Header[k] = v
 	}
 	rec := httptest.NewRecorder()
-	s.Handler().ServeHTTP(rec, req)
+	s.echo.ServeHTTP(rec, req)
 	return rec
 }
 

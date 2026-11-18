@@ -90,7 +90,7 @@ func sendCheckout(t *testing.T, s *Server, body, key string) *httptest.ResponseR
 		req.Header.Set(headerIdempotencyKey, key)
 	}
 	rec := httptest.NewRecorder()
-	s.Handler().ServeHTTP(rec, req)
+	s.echo.ServeHTTP(rec, req)
 	return rec
 }
 
