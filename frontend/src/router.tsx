@@ -1,9 +1,9 @@
 import { createBrowserRouter } from 'react-router'
 
 import { Layout } from './components/Layout'
+import { AfishaPage } from './pages/AfishaPage'
 import { ErrorPage } from './pages/ErrorPage'
 import { LoginPage } from './pages/LoginPage'
-import { MoviesPage } from './pages/MoviesPage'
 import { RegisterPage } from './pages/RegisterPage'
 
 export const router = createBrowserRouter([
@@ -13,7 +13,7 @@ export const router = createBrowserRouter([
       {
         errorElement: <ErrorPage />,
         children: [
-          { index: true, element: <MoviesPage /> },
+          { index: true, element: <AfishaPage /> },
           { path: 'login', element: <LoginPage /> },
           { path: 'register', element: <RegisterPage /> },
           { path: '*', element: <ErrorPage /> },

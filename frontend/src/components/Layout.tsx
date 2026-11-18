@@ -11,8 +11,8 @@ export function Layout() {
   return (
     <div className="flex min-h-svh flex-col">
       <header className="sticky top-0 z-10 border-b border-neutral-800 bg-neutral-950/80 backdrop-blur">
-        <div className="mx-auto flex h-14 max-w-6xl items-center gap-8 px-4">
-          <Link to="/" className="text-lg font-bold tracking-widest text-red-500 uppercase">
+        <div className="mx-auto flex h-14 max-w-6xl items-center gap-4 px-4 sm:gap-8">
+          <Link to="/" className="text-base font-bold tracking-widest text-red-500 uppercase sm:text-lg">
             Кинотеатр
           </Link>
           <nav className="flex gap-5 text-sm">
@@ -49,8 +49,8 @@ function UserMenu() {
   }
   const { customer } = session
   return (
-    <div className="ml-auto flex items-center gap-4 text-sm">
-      <span className="text-neutral-300">
+    <div className="ml-auto flex min-w-0 items-center gap-4 text-sm">
+      <span className="truncate text-neutral-300">
         {customer.full_name}
         {customer.role === 'admin' && (
           <span className="ml-2 rounded bg-amber-500/15 px-1.5 py-0.5 text-xs text-amber-400">админ</span>

@@ -833,13 +833,12 @@ export interface components {
              */
             ends_at: string;
             base_price: components["schemas"]["Money"];
-            /**
-             * Format: int32
-             * @description Только в афише
-             */
-            free_seats?: number;
             movie: components["schemas"]["SessionMovie"];
             hall: components["schemas"]["SessionHall"];
+        };
+        AfishaSession: components["schemas"]["Session"] & {
+            /** Format: int32 */
+            free_seats: number;
         };
         SessionInput: {
             /** Format: int32 */
@@ -1756,7 +1755,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        items: (components["schemas"]["Session"] & Record<string, never>)[];
+                        items: components["schemas"]["AfishaSession"][];
                     };
                 };
             };

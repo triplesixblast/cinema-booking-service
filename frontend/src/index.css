@@ -1,6 +1,10 @@
 @import 'tailwindcss';
 
 @layer base {
+  html {
+    scrollbar-color: var(--color-neutral-700) transparent;
+  }
+
   body {
     @apply bg-neutral-950 text-neutral-100 antialiased;
   }

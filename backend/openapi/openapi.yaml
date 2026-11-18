@@ -598,10 +598,7 @@ paths:
                   items:
                     type: array
                     items:
-                      allOf:
-                        - $ref: '#/components/schemas/Session'
-                        - type: object
-                          required: [free_seats]
+                      $ref: '#/components/schemas/AfishaSession'
         '400':
           $ref: '#/components/responses/BadRequest'
     post:
@@ -1590,14 +1587,19 @@ components:
           description: Конец фильма, без 15 минут на уборку зала
         base_price:
           $ref: '#/components/schemas/Money'
-        free_seats:
-          type: integer
-          format: int32
-          description: Только в афише
         movie:
           $ref: '#/components/schemas/SessionMovie'
         hall:
           $ref: '#/components/schemas/SessionHall'
+    AfishaSession:
+      allOf:
+        - $ref: '#/components/schemas/Session'
+        - type: object
+          required: [free_seats]
+          properties:
+            free_seats:
+              type: integer
+              format: int32
     SessionInput:
       type: object
       required: [movie_id, hall_id, starts_at, base_price]
