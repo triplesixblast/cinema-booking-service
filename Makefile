@@ -70,7 +70,7 @@ logs: ## логи контейнеров
 run: build ## собрать и запустить бэкенд локально с настройками из .env
 	@$(LOAD_ENV); exec ./$(BACKEND)/bin/server
 
-build: ## собрать бинарники server и migrate в backend/bin
+build: ## собрать бинарники server и migrate в backend/binbuild: make app-up запускает весь сервис в docker compose — бэкенд с миграциями и тестовыми данными, nginx с фронтендом
 	cd $(BACKEND) && CGO_ENABLED=0 go build -trimpath -o bin/ ./cmd/...
 
 migrate: build ## применить миграции
