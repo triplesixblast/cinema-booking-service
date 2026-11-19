@@ -34,6 +34,7 @@ func TestParseDefaults(t *testing.T) {
 	assert.Equal(t, "dev", cfg.Env)
 	assert.Equal(t, slog.LevelInfo, cfg.LogLevel)
 	assert.False(t, cfg.MigrateOnStart)
+	assert.False(t, cfg.SeedOnStart)
 	assert.Equal(t, ":8080", cfg.HTTP.Addr)
 	assert.Equal(t, 10*time.Second, cfg.HTTP.RequestTimeout)
 	assert.Empty(t, cfg.HTTP.CORSOrigins)
@@ -90,6 +91,7 @@ func TestParseInvalid(t *testing.T) {
 		{"zero timeout", validVars(map[string]string{"HTTP_REQUEST_TIMEOUT": "0s"})},
 		{"too many conns", validVars(map[string]string{"PG_MAX_CONNS": "1000"})},
 		{"redis addr without port", validVars(map[string]string{"REDIS_ADDR": "localhost"})},
+		{"seed outside dev", validVars(map[string]string{"APP_ENV": "prod", "SEED_ON_START": "true"})},
 		{"cors wildcard", validVars(map[string]string{"HTTP_CORS_ORIGINS": "*"})},
 		{"cors not url", validVars(map[string]string{"HTTP_CORS_ORIGINS": "localhost"})},
 		{"unknown timezone", validVars(map[string]string{"APP_TIMEZONE": "Mars/Olympus"})},
@@ -103,4 +105,10 @@ func TestParseInvalid(t *testing.T) {
 			assert.Error(t, err)
 		})
 	}
+}
+
+func TestSeedOnStartInDev(t *testing.T) {
+	cfg, err := parseFrom(validVars(map[string]string{"SEED_ON_START": "true"}))
+	require.NoError(t, err)
+	assert.True(t, cfg.SeedOnStart)
 }

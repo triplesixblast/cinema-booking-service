@@ -17,6 +17,7 @@ type Config struct {
 	TimeZone string     `env:"APP_TIMEZONE" envDefault:"Europe/Moscow" validate:"required"`
 
 	MigrateOnStart bool `env:"MIGRATE_ON_START" envDefault:"false"`
+	SeedOnStart    bool `env:"SEED_ON_START"    envDefault:"false"`
 
 	HTTP     HTTP     `envPrefix:"HTTP_"`
 	Postgres Postgres `envPrefix:"PG_"`
@@ -78,6 +79,10 @@ func parse(opts env.Options) (Config, error) {
 	}
 	if err := validator.New(validator.WithRequiredStructEnabled()).Struct(cfg); err != nil {
 		return Config{}, fmt.Errorf("validate config: %w", err)
+	}
+	// у тестовых учётных записей, включая главного администратора, один известный пароль
+	if cfg.SeedOnStart && cfg.Env != "dev" {
+		return Config{}, errors.New("validate config: SEED_ON_START is allowed only with APP_ENV=dev")
 	}
 	if slices.Contains(cfg.HTTP.CORSOrigins, "*") {
 		return Config{}, errors.New("validate config: HTTP_CORS_ORIGINS must list explicit origins, credentials are not allowed with *")

@@ -3,7 +3,8 @@ global:
   evaluation_interval: 15s
 
 scrape_configs:
-  # бэкенд запущен на хосте через make run
+  # бэкенд работает либо в контейнере (make app-up), либо на хосте (make run),
+  # поэтому второй адрес всегда недоступен
   - job_name: cinema-backend
     static_configs:
-      - targets: ["host.docker.internal:8080"]
+      - targets: ["backend:8080", "host.docker.internal:8080"]

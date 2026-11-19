@@ -62,6 +62,11 @@ func run() error {
 			return err
 		}
 	}
+	if cfg.SeedOnStart {
+		if err := postgres.Seed(ctx, pool, log); err != nil {
+			return err
+		}
+	}
 
 	rdb, err := redis.NewClient(ctx, redis.ClientOptions{
 		Addr:     cfg.Redis.Addr,

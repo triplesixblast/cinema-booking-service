@@ -10,7 +10,7 @@ RUN --mount=type=cache,target=/go/pkg/mod \
     CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/ ./cmd/...
 
 FROM gcr.io/distroless/static-debian13:nonroot
-COPY --from=build /out/server /out/migrate /app/
+COPY --from=build /out/server /out/migrate /out/healthcheck /app/
 USER nonroot:nonroot
 EXPOSE 8080
 ENTRYPOINT ["/app/server"]

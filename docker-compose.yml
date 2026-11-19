@@ -29,6 +29,43 @@ services:
       interval: 5s
       retries: 10
 
+  backend:
+    build: ./backend
+    image: cinema-backend:dev
+    container_name: cinema_backend
+    profiles: [app]
+    # только localhost: иначе Prometheus достучится до него ещё и через host.docker.internal и посчитает дважды
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      APP_ENV: dev
+      MIGRATE_ON_START: "true"
+      SEED_ON_START: "true"
+      PG_DSN: postgres://cinema:cinema@postgres:5432/cinema?sslmode=disable
+      REDIS_ADDR: redis:6379
+      AUTH_JWT_SECRET: ${AUTH_JWT_SECRET:-dev-only-secret-change-me-in-production}
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "/app/healthcheck"]
+      interval: 5s
+      retries: 10
+
+  web:
+    build: ./frontend
+    image: cinema-web:dev
+    container_name: cinema_web
+    profiles: [app]
+    ports:
+      - "127.0.0.1:5173:80"
+    depends_on:
+      backend: { condition: service_healthy, restart: true }
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/"]
+      interval: 5s
+      retries: 10
+
   prometheus:
     image: prom/prometheus:v3.15.1
     container_name: cinema_prometheus
@@ -36,7 +73,7 @@ services:
     command:
       - --config.file=/etc/prometheus/prometheus.yml
       - --storage.tsdb.retention.time=7d
-    # бэкенд запущен на хосте, а на Linux имени host.docker.internal без этого нет
+    # бэкенд из make run живёт на хосте, а на Linux имени host.docker.internal без этого нет
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:

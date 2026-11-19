@@ -320,7 +320,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "up{job=\"cinema-backend\"}",
+          "expr": "max(up{job=\"cinema-backend\"})",
           "instant": true
         }
       ],

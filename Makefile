@@ -29,7 +29,7 @@ LOAD_ENV = saved="$$(export -p)"; set -a; [ -f .env ] && . ./.env; set +a; eval 
 # с SELinux (Fedora) ryuk, который убирает контейнеры тестов, без privileged не видит docker.sock
 INTEGRATION = cd $(BACKEND) && TESTCONTAINERS_RYUK_CONTAINER_PRIVILEGED=true go test -tags integration
 
-.PHONY: help up up-obs down reset logs run app-up app-logs app-down build migrate migrate-down migrate-status seed sqlc test test-integration bench cover lint openapi-lint fmt docker-build web-install web web-types web-lint web-build
+.PHONY: help up up-obs app-up app-logs app-down down reset logs run build migrate migrate-down migrate-status seed sqlc test test-integration bench cover lint openapi-lint fmt docker-build web-install web web-types web-lint web-build
 
 help: ## список команд
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  \033[36m%-17s\033[0m %s\n", $$1, $$2}'
@@ -40,31 +40,35 @@ up: ## поднять Postgres и Redis
 up-obs: ## поднять Prometheus (localhost:9090) и Grafana (localhost:3000), бэкенд — через make run
 	docker compose --profile observability up -d --wait
 
-# без профиля compose не трогает контейнеры Prometheus и Grafana
-down: ## остановить окружение
-	docker compose --profile observability down
+# без профилей compose не трогает контейнеры из них
+PROFILES = --profile app --profile observability
 
-reset: ## пересоздать окружение с нуля, данные Postgres, Redis и Prometheus удаляются
-	docker compose --profile observability down -v
+# для правок с мгновенным обновлением вместо app-up: make up-obs, make run и make web
+app-up: ## весь сервис в Docker: сайт на localhost:5173, Grafana на :3000, Prometheus на :9090
+	docker compose $(PROFILES) up -d --build --wait
+	@echo "  сайт      http://localhost:5173"
+	@echo "  API       http://localhost:8080/docs — документация и все маршруты /api/v1"
+	@echo "  графики   http://localhost:3000 (Grafana), http://localhost:9090 (Prometheus)"
+	@echo "логи: make app-logs, остановить: make app-down"
+
+app-logs: ## логи бэкенда и фронтенда
+	docker compose --profile app logs -f backend web
+
+app-down: down ## то же, что make down
+
+down: ## остановить все контейнеры, данные сохраняются
+	docker compose $(PROFILES) down
+
+reset: ## пересоздать Postgres и Redis с нуля, данные Postgres, Redis и Prometheus удаляются
+	docker compose $(PROFILES) down -v
 	docker compose up -d --wait
 
 logs: ## логи контейнеров
-	docker compose logs -f
+	docker compose $(PROFILES) logs -f
 
 # HTTP_ADDR=:8081 make run
 run: build ## собрать и запустить бэкенд локально с настройками из .env
 	@$(LOAD_ENV); exec ./$(BACKEND)/bin/server
-
-# app-up возвращает терминал, процессы работают в фоне до make app-down
-app-up: up-obs build ## поднять базы, Prometheus и Grafana, бэкенд и фронтенд в фоне
-	@./scripts/app.sh up
-
-app-logs: ## логи бэкенда и фронтенда, запущенных через make app-up
-	@./scripts/app.sh logs
-
-app-down: ## остановить бэкенд, фронтенд и контейнеры, данные сохраняются
-	@./scripts/app.sh down
-	docker compose --profile observability down
 
 build: ## собрать бинарники server и migrate в backend/bin
 	cd $(BACKEND) && CGO_ENABLED=0 go build -trimpath -o bin/ ./cmd/...
