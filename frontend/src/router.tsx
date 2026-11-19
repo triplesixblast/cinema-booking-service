@@ -30,6 +30,8 @@ export const router = createBrowserRouter([
               { path: 'movies', element: <MoviesAdmin /> },
               { path: 'sessions', element: <SessionsAdmin /> },
               { path: 'customers', element: <CustomersAdmin /> },
+              // recharts тяжёлый, поэтому отчёты грузятся отдельным файлом, когда их открывают
+              { path: 'reports/:report?', lazy: async () => ({ Component: (await import('./pages/admin/ReportsAdmin')).ReportsAdmin }) },
             ],
           },
           { path: 'login', element: <LoginPage /> },

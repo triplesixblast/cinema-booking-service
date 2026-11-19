@@ -3,7 +3,17 @@ import { useState, type ReactNode } from 'react'
 import { formText } from '../lib/formData'
 import { Button, controlClass } from './form'
 
-export function SearchBox({ value, placeholder, onSearch }: { value: string; placeholder: string; onSearch: (q: string) => void }) {
+export function SearchBox({
+  value,
+  placeholder,
+  type = 'search',
+  onSearch,
+}: {
+  value: string
+  placeholder: string
+  type?: 'search' | 'email'
+  onSearch: (q: string) => void
+}) {
   return (
     <form
       role="search"
@@ -13,7 +23,7 @@ export function SearchBox({ value, placeholder, onSearch }: { value: string; pla
       }}
       className="flex max-w-md gap-2"
     >
-      <input key={value} name="q" type="search" defaultValue={value} placeholder={placeholder} maxLength={100} className={controlClass} />
+      <input key={value} name="q" type={type} defaultValue={value} placeholder={placeholder} maxLength={100} className={controlClass} />
       <Button kind="secondary" type="submit">
         Найти
       </Button>

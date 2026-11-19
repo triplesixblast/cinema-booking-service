@@ -7,6 +7,7 @@ const tabs = [
   { to: 'movies', label: 'Фильмы' },
   { to: 'sessions', label: 'Сеансы' },
   { to: 'customers', label: 'Клиенты' },
+  { to: 'reports', label: 'Отчёты' },
 ]
 
 export function AdminLayout() {
