@@ -10,10 +10,11 @@ type Role string
 const (
 	RoleCustomer Role = "customer"
 	RoleAdmin    Role = "admin"
+	RoleRoot     Role = "root" // главный администратор, он один и только он назначает остальных
 )
 
 func (r Role) Valid() bool {
-	return r == RoleCustomer || r == RoleAdmin
+	return r == RoleCustomer || r == RoleAdmin || r == RoleRoot
 }
 
 type Customer struct {

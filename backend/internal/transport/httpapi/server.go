@@ -98,7 +98,7 @@ func NewServer(cfg Config, log *slog.Logger, deps Deps) *Server {
 	api.POST("/auth/logout", ah.logout)
 	api.GET("/me", withPrincipal(ah.me), authenticate(deps.Auth))
 
-	admin := []echo.MiddlewareFunc{authenticate(deps.Auth), requireRole(domain.RoleAdmin)}
+	admin := []echo.MiddlewareFunc{authenticate(deps.Auth), requireRole(domain.RoleAdmin, domain.RoleRoot)}
 	ch := &catalogHandler{catalog: deps.Catalog}
 	ch.routes(api, admin...)
 	sh := &sessionHandler{sessions: deps.Sessions}

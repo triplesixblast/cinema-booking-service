@@ -37,7 +37,9 @@ var (
 	ErrTokenExpired       = errors.New("access token expired")
 	ErrForbidden          = errors.New("access denied")
 
-	ErrSelfAction = errors.New("admin cannot delete or demote own account")
+	ErrSelfAction    = errors.New("admin cannot delete own account")
+	ErrRootOnly      = errors.New("only the root admin can manage admins and roles")
+	ErrRootProtected = errors.New("root admin cannot be deleted, demoted or assigned")
 )
 
 // SeatsUnavailableError говорит, какие из выбранных мест не удалось взять.

@@ -19,14 +19,14 @@ export function AdminLayout() {
   if (session.status === 'guest') {
     return <Navigate to="/login" state={{ from: location.pathname }} replace />
   }
-  // клиенту админка не видна вовсе, как несуществующая страница
-  if (session.customer.role !== 'admin') {
+  // клиенту раздел не виден вовсе, как несуществующая страница
+  if (session.customer.role === 'customer') {
     return <ErrorPage />
   }
 
   return (
     <section>
-      <h1 className="mb-6 text-3xl font-semibold">Админка</h1>
+      <h1 className="mb-6 text-3xl font-semibold">Управление</h1>
       <nav className="mb-8 flex gap-1 border-b border-neutral-800 text-sm">
         {tabs.map((tab) => (
           <NavLink
@@ -40,7 +40,7 @@ export function AdminLayout() {
           </NavLink>
         ))}
       </nav>
-      <Outlet />
+      <Outlet context={session.customer} />
     </section>
   )
 }

@@ -178,13 +178,18 @@ func (s *Service) Customer(ctx context.Context, id int32) (domain.Customer, erro
 	return s.customers.ByID(ctx, id)
 }
 
-// UpdateCustomer не даёт администратору снять роль с самого себя,
-// иначе можно остаться без единого администратора
 func (s *Service) UpdateCustomer(ctx context.Context, actor domain.Principal, id int32,
 	in domain.CustomerUpdate,
 ) (domain.Customer, error) {
-	if actor.CustomerID == id && in.Role != domain.RoleAdmin {
-		return domain.Customer{}, domain.ErrSelfAction
+	target, err := s.customers.ByID(ctx, id)
+	if err != nil {
+		return domain.Customer{}, err
+	}
+	if (target.Role == domain.RoleRoot) != (in.Role == domain.RoleRoot) {
+		return domain.Customer{}, domain.ErrRootProtected
+	}
+	if actor.Role != domain.RoleRoot && (in.Role != target.Role || !canManage(actor, target)) {
+		return domain.Customer{}, domain.ErrRootOnly
 	}
 	in.FullName = strings.TrimSpace(in.FullName)
 	in.Email = domain.NormalizeEmail(in.Email)
@@ -196,7 +201,22 @@ func (s *Service) DeleteCustomer(ctx context.Context, actor domain.Principal, id
 	if actor.CustomerID == id {
 		return domain.ErrSelfAction
 	}
+	target, err := s.customers.ByID(ctx, id)
+	if err != nil {
+		return err
+	}
+	if target.Role == domain.RoleRoot {
+		return domain.ErrRootProtected
+	}
+	if actor.Role != domain.RoleRoot && !canManage(actor, target) {
+		return domain.ErrRootOnly
+	}
 	return s.customers.Delete(ctx, id)
+}
+
+// canManage — обычный администратор правит клиентов и себя, но не других администраторов
+func canManage(actor domain.Principal, target domain.Customer) bool {
+	return target.Role == domain.RoleCustomer || target.ID == actor.CustomerID
 }
 
 func trimQuery(q domain.ListQuery) domain.ListQuery {

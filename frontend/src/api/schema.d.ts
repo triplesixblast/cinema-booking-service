@@ -282,14 +282,17 @@ export interface paths {
         get: operations["getCustomer"];
         /**
          * Изменить клиента
-         * @description Снять роль администратора с себя нельзя, вернётся `403 self_action_forbidden`.
+         * @description Роли меняет только главный администратор (`root`), он же правит других администраторов,
+         *     иначе `403 root_only`. Главный один: снять с него роль или назначить второго нельзя
+         *     (`403 root_protected`).
          */
         put: operations["updateCustomer"];
         post?: never;
         /**
          * Удалить клиента
-         * @description Себя удалить нельзя (`403 self_action_forbidden`), клиента с заказами — тоже
-         *     (`409 has_dependents`).
+         * @description Себя удалить нельзя (`403 self_action_forbidden`), главного администратора — тоже
+         *     (`403 root_protected`), других администраторов удаляет только главный (`403 root_only`),
+         *     клиента с заказами удалить нельзя (`409 has_dependents`).
          */
         delete: operations["deleteCustomer"];
         options?: never;
@@ -673,7 +676,7 @@ export interface components {
             };
         };
         /** @enum {string} */
-        ErrorCode: "validation_failed" | "bad_request" | "invalid_input" | "unauthorized" | "invalid_credentials" | "token_expired" | "forbidden" | "self_action_forbidden" | "not_found" | "method_not_allowed" | "already_exists" | "has_dependents" | "email_taken" | "session_overlap" | "session_started" | "session_has_tickets" | "seat_taken" | "seat_locked" | "seat_not_in_hall" | "lock_expired" | "idempotency_key_reused" | "request_in_progress" | "refund_too_late" | "order_not_refundable" | "too_many_requests" | "payload_too_large" | "unsupported_media_type" | "request_canceled" | "timeout" | "service_unavailable" | "internal";
+        ErrorCode: "validation_failed" | "bad_request" | "invalid_input" | "unauthorized" | "invalid_credentials" | "token_expired" | "forbidden" | "self_action_forbidden" | "root_only" | "root_protected" | "not_found" | "method_not_allowed" | "already_exists" | "has_dependents" | "email_taken" | "session_overlap" | "session_started" | "session_has_tickets" | "seat_taken" | "seat_locked" | "seat_not_in_hall" | "lock_expired" | "idempotency_key_reused" | "request_in_progress" | "refund_too_late" | "order_not_refundable" | "too_many_requests" | "payload_too_large" | "unsupported_media_type" | "request_canceled" | "timeout" | "service_unavailable" | "internal";
         /** @example 450.00 */
         Money: string;
         PageMeta: {
@@ -713,8 +716,11 @@ export interface components {
         };
         /** @example +79001234567 */
         Phone: string;
-        /** @enum {string} */
-        Role: "customer" | "admin";
+        /**
+         * @description `root` — главный администратор, он один и только он назначает администраторов
+         * @enum {string}
+         */
+        Role: "customer" | "admin" | "root";
         Customer: {
             /** Format: int32 */
             id: number;
@@ -1066,7 +1072,10 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
-        /** @description Не хватает прав (`forbidden`) или действие над собой (`self_action_forbidden`) */
+        /**
+         * @description Не хватает прав (`forbidden`, `root_only`), действие над собой (`self_action_forbidden`)
+         *     или над главным администратором (`root_protected`)
+         */
         Forbidden: {
             headers: {
                 [name: string]: unknown;

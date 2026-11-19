@@ -79,7 +79,7 @@ func TestAccessTokenRejected(t *testing.T) {
 		"bad subject":   sign(jwt.SigningMethodHS256, testSecret, claims(func(c *accessClaims) { c.Subject = "abc" })),
 		"zero subject":  sign(jwt.SigningMethodHS256, testSecret, claims(func(c *accessClaims) { c.Subject = "0" })),
 		"huge subject":  sign(jwt.SigningMethodHS256, testSecret, claims(func(c *accessClaims) { c.Subject = "99999999999" })),
-		"unknown role":  sign(jwt.SigningMethodHS256, testSecret, claims(func(c *accessClaims) { c.Role = "root" })),
+		"unknown role":  sign(jwt.SigningMethodHS256, testSecret, claims(func(c *accessClaims) { c.Role = "owner" })),
 		"not yet valid": sign(jwt.SigningMethodHS256, testSecret, claims(func(c *accessClaims) {
 			c.NotBefore = jwt.NewNumericDate(now.Add(time.Hour))
 		})),

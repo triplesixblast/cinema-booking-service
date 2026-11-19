@@ -59,7 +59,7 @@ SELECT c.*, '$2a$10$RcLSM7iG3Igvci.HIc1e3eXO/xLZki0su.276Q52.it9tDdSqDjLu'
   ) AS c(full_name, email, phone);
 
 INSERT INTO customers (full_name, email, role, password_hash) VALUES
-    ('Администратор', 'admin@cinema.local', 'admin',
+    ('Администратор', 'admin@cinema.local', 'root',
      '$2a$10$RcLSM7iG3Igvci.HIc1e3eXO/xLZki0su.276Q52.it9tDdSqDjLu');
 
 CALL buy_tickets(1, 1, ARRAY[seat_of(3,5,8),

@@ -522,7 +522,10 @@ paths:
       tags: [customers]
       operationId: updateCustomer
       summary: Изменить клиента
-      description: Снять роль администратора с себя нельзя, вернётся `403 self_action_forbidden`.
+      description: |
+        Роли меняет только главный администратор (`root`), он же правит других администраторов,
+        иначе `403 root_only`. Главный один: снять с него роль или назначить второго нельзя
+        (`403 root_protected`).
       requestBody:
         required: true
         content:
@@ -551,8 +554,9 @@ paths:
       operationId: deleteCustomer
       summary: Удалить клиента
       description: |
-        Себя удалить нельзя (`403 self_action_forbidden`), клиента с заказами — тоже
-        (`409 has_dependents`).
+        Себя удалить нельзя (`403 self_action_forbidden`), главного администратора — тоже
+        (`403 root_protected`), других администраторов удаляет только главный (`403 root_only`),
+        клиента с заказами удалить нельзя (`409 has_dependents`).
       responses:
         '204':
           description: Клиент удалён
@@ -1190,7 +1194,9 @@ components:
           schema:
             $ref: '#/components/schemas/Error'
     Forbidden:
-      description: Не хватает прав (`forbidden`) или действие над собой (`self_action_forbidden`)
+      description: |
+        Не хватает прав (`forbidden`, `root_only`), действие над собой (`self_action_forbidden`)
+        или над главным администратором (`root_protected`)
       content:
         application/json:
           schema:
@@ -1257,6 +1263,8 @@ components:
         - token_expired
         - forbidden
         - self_action_forbidden
+        - root_only
+        - root_protected
         - not_found
         - method_not_allowed
         - already_exists
@@ -1349,7 +1357,8 @@ components:
       examples: ['+79001234567']
     Role:
       type: string
-      enum: [customer, admin]
+      description: '`root` — главный администратор, он один и только он назначает администраторов'
+      enum: [customer, admin, root]
     Customer:
       type: object
       required: [id, full_name, email, role, created_at]

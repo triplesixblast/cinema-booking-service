@@ -67,7 +67,9 @@ var domainErrors = []struct {
 	{domain.ErrTokenExpired, apiError{status: http.StatusUnauthorized, code: "token_expired", message: "Срок действия входа истёк"}},
 	{domain.ErrUnauthenticated, apiUnauthorized},
 	{domain.ErrForbidden, apiForbidden},
-	{domain.ErrSelfAction, apiError{status: http.StatusForbidden, code: "self_action_forbidden", message: "Нельзя удалить свою учётную запись или снять с себя роль администратора"}},
+	{domain.ErrSelfAction, apiError{status: http.StatusForbidden, code: "self_action_forbidden", message: "Нельзя удалить свою учётную запись"}},
+	{domain.ErrRootOnly, apiError{status: http.StatusForbidden, code: "root_only", message: "Менять роли и учётные записи администраторов может только главный администратор"}},
+	{domain.ErrRootProtected, apiError{status: http.StatusForbidden, code: "root_protected", message: "Главный администратор один: его нельзя удалить, понизить или назначить второго"}},
 }
 
 func resolveError(err error) apiError {

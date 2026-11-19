@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type SubmitEvent } from 'react'
+import { useOutletContext } from 'react-router'
 
 import { api } from '../../api/client'
 import { unwrap } from '../../api/errors'
@@ -16,9 +17,15 @@ type CustomerUpdate = components['schemas']['CustomerUpdate']
 type Role = components['schemas']['Role']
 
 const pageSize = 20
-const roleNames: Record<Role, string> = { customer: 'Клиент', admin: 'Администратор' }
+const roleNames: Record<Role, string> = { customer: 'Клиент', admin: 'Администратор', root: 'Главный администратор' }
+
+// те же правила, что на сервере: обычный администратор правит клиентов и себя, главный — всех
+function canEdit(me: Customer, c: Customer) {
+  return me.role === 'root' || c.role === 'customer' || c.id === me.id
+}
 
 export function CustomersAdmin() {
+  const me = useOutletContext<Customer>()
   const list = useListParams()
   const queryClient = useQueryClient()
   const [editing, setEditing] = useState<Customer | null>(null)
@@ -41,7 +48,7 @@ export function CustomersAdmin() {
       <div className="mb-6">
         <SearchBox value={list.q} placeholder="Имя или email" onSearch={list.search} />
       </div>
-      {editing && <CustomerForm key={editing.id} customer={editing} onClose={() => { setEditing(null) }} />}
+      {editing && <CustomerForm key={editing.id} customer={editing} me={me} onClose={() => { setEditing(null) }} />}
       {remove.error && (
         <div className="mb-4">
           <FormError error={remove.error} />
@@ -61,10 +68,14 @@ export function CustomersAdmin() {
                 <td className={`${cell} font-medium`}>{c.full_name}</td>
                 <td className={cell}>{c.email}</td>
                 <td className={`${cell} tabular-nums`}>{c.phone ?? '—'}</td>
-                <td className={c.role === 'admin' ? `${cell} text-amber-400` : cell}>{roleNames[c.role]}</td>
+                <td className={c.role === 'customer' ? cell : `${cell} text-amber-400`}>{roleNames[c.role]}</td>
                 <td className={`${cell} text-neutral-400`}>{formatDateTime(c.created_at)}</td>
                 <td className={cell}>
-                  <RowActions deleting={remove.isPending} onEdit={() => { setEditing(c) }} onDelete={() => { remove.mutate(c.id) }} />
+                  <RowActions
+                    deleting={remove.isPending}
+                    onEdit={canEdit(me, c) ? () => { setEditing(c) } : undefined}
+                    onDelete={canEdit(me, c) && c.id !== me.id ? () => { remove.mutate(c.id) } : undefined}
+                  />
                 </td>
               </tr>
             ))}
@@ -77,7 +88,9 @@ export function CustomersAdmin() {
   )
 }
 
-function CustomerForm({ customer, onClose }: { customer: Customer; onClose: () => void }) {
+function CustomerForm({ customer, me, onClose }: { customer: Customer; me: Customer; onClose: () => void }) {
+  // роль меняет только главный, а его собственная роль не меняется
+  const roleEditable = me.role === 'root' && customer.role !== 'root'
   const queryClient = useQueryClient()
   const save = useMutation({
     mutationFn: (body: CustomerUpdate) => unwrap(api.PUT('/customers/{id}', { params: { path: { id: customer.id } }, body })),
@@ -94,7 +107,7 @@ function CustomerForm({ customer, onClose }: { customer: Customer; onClose: () =
     save.mutate({
       full_name: formText(form, 'full_name'),
       email: formText(form, 'email'),
-      role: formText(form, 'role') as Role,
+      role: roleEditable ? (formText(form, 'role') as Role) : customer.role,
       ...(phone && { phone }),
     })
   }
@@ -115,13 +128,12 @@ function CustomerForm({ customer, onClose }: { customer: Customer; onClose: () =
             hint="Пустое поле удалит телефон"
             error={fields.phone}
           />
-          <SelectField label="Роль" name="role" defaultValue={customer.role} error={fields.role}>
-            {Object.entries(roleNames).map(([role, name]) => (
-              <option key={role} value={role}>
-                {name}
-              </option>
-            ))}
-          </SelectField>
+          {roleEditable && (
+            <SelectField label="Роль" name="role" defaultValue={customer.role} error={fields.role}>
+              <option value="customer">{roleNames.customer}</option>
+              <option value="admin">{roleNames.admin}</option>
+            </SelectField>
+          )}
         </div>
         <FormError error={save.error} />
         <FormButtons pending={save.isPending} onCancel={onClose} />

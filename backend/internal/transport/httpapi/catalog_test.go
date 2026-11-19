@@ -20,6 +20,7 @@ import (
 )
 
 const (
+	rootToken     = "root-token"
 	adminToken    = "admin-token"
 	customerToken = "customer-token"
 )
@@ -35,13 +36,15 @@ var (
 	testHall = domain.Hall{ID: 4, Name: "Зал 4", Type: domain.Hall3D, SeatCount: 16}
 )
 
-// tokenAuth пускает по двум фиксированным токенам: администратора и клиента
+// tokenAuth пускает по фиксированным токенам: главного администратора, администратора и клиента
 type tokenAuth struct {
 	AuthService
 }
 
 func (tokenAuth) Authenticate(token string) (domain.Principal, error) {
 	switch token {
+	case rootToken:
+		return domain.Principal{CustomerID: 1, Role: domain.RoleRoot}, nil
 	case adminToken:
 		return adminPrincipal, nil
 	case customerToken:
@@ -242,8 +245,10 @@ func TestCatalogAccess(t *testing.T) {
 			assert.Equal(t, http.StatusForbidden, send(t, s, rt.method, rt.target, rt.body, customerToken).Code, "клиент")
 			assert.False(t, fake.called, "без прав до сервиса запрос не доходит")
 
-			rec := send(t, s, rt.method, rt.target, rt.body, adminToken)
-			assert.Equal(t, rt.status, rec.Code, rec.Body.String())
+			for _, token := range []string{adminToken, rootToken} {
+				rec := send(t, s, rt.method, rt.target, rt.body, token)
+				assert.Equal(t, rt.status, rec.Code, rec.Body.String())
+			}
 			assert.True(t, fake.called)
 		})
 	}
@@ -419,6 +424,8 @@ func TestCatalogErrors(t *testing.T) {
 		{"жанр уже есть", http.MethodPost, "/api/v1/genres", genreBody, domain.ErrAlreadyExists, http.StatusConflict, "already_exists"},
 		{"email занят", http.MethodPut, "/api/v1/customers/3", customerBody, domain.ErrEmailTaken, http.StatusConflict, "email_taken"},
 		{"удалить себя", http.MethodDelete, "/api/v1/customers/7", "", domain.ErrSelfAction, http.StatusForbidden, "self_action_forbidden"},
+		{"удалить другого администратора", http.MethodDelete, "/api/v1/customers/8", "", domain.ErrRootOnly, http.StatusForbidden, "root_only"},
+		{"понизить главного", http.MethodPut, "/api/v1/customers/1", customerBody, domain.ErrRootProtected, http.StatusForbidden, "root_protected"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -481,7 +488,7 @@ func TestUpdateCustomer(t *testing.T) {
 
 	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 	assert.Equal(t, int32(3), fake.id)
-	assert.Equal(t, adminPrincipal, fake.actor, "сервис знает, кто меняет, и не даст понизить себя")
+	assert.Equal(t, adminPrincipal, fake.actor, "сервис знает, кто меняет, и проверит права")
 	assert.Equal(t, &domain.CustomerUpdate{
 		FullName: "Петров Пётр", Email: "petrov@mail.ru", Phone: "+79001112233", Role: domain.RoleAdmin,
 	}, fake.customer)
@@ -489,7 +496,7 @@ func TestUpdateCustomer(t *testing.T) {
 }
 
 func TestCustomerValidation(t *testing.T) {
-	body := `{"full_name":" ","email":"не email","phone":"89001112233","role":"root"}`
+	body := `{"full_name":" ","email":"не email","phone":"89001112233","role":"owner"}`
 
 	rec := send(t, newCatalogServer(t, &fakeCatalog{}), http.MethodPut, "/api/v1/customers/3", body, adminToken)
 
@@ -497,7 +504,7 @@ func TestCustomerValidation(t *testing.T) {
 		"full_name": "Обязательное поле",
 		"email":     "Некорректный email",
 		"phone":     "Телефон в формате +79001234567",
-		"role":      "Допустимые значения: customer, admin",
+		"role":      "Допустимые значения: customer, admin, root",
 	})
 }
 

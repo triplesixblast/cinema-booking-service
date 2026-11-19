@@ -12,7 +12,7 @@ type customerUpdateRequest struct {
 	FullName string `json:"full_name" validate:"notblank,max=150"`
 	Email    string `json:"email"     validate:"required,email,max=150"`
 	Phone    string `json:"phone"     validate:"omitempty,phone"`
-	Role     string `json:"role"      validate:"required,oneof=customer admin"`
+	Role     string `json:"role"      validate:"required,oneof=customer admin root"`
 }
 
 func (h *catalogHandler) listCustomers(c *echo.Context) error {

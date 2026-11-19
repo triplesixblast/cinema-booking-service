@@ -1,7 +1,10 @@
 -- +goose Up
 ALTER TABLE customers
     ADD COLUMN password_hash TEXT NOT NULL,
-    ADD COLUMN role          TEXT NOT NULL DEFAULT 'customer' CHECK (role IN ('customer', 'admin'));
+    ADD COLUMN role          TEXT NOT NULL DEFAULT 'customer' CHECK (role IN ('customer', 'admin', 'root'));
+
+-- главный администратор может быть только один
+CREATE UNIQUE INDEX uq_customers_root ON customers (role) WHERE role = 'root';
 
 CREATE TABLE refresh_tokens (
     id          BIGINT      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

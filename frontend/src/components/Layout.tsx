@@ -26,9 +26,9 @@ export function Layout() {
                 Мои заказы
               </NavLink>
             )}
-            {session.status === 'signed-in' && session.customer.role === 'admin' && (
+            {session.status === 'signed-in' && session.customer.role !== 'customer' && (
               <NavLink to="/admin" className={navClass}>
-                Админка
+                Управление
               </NavLink>
             )}
           </nav>
@@ -63,10 +63,12 @@ function UserMenu() {
   return (
     // flex-1 — чтобы на телефоне имя сжималось рядом с логотипом, а не переносилось строкой ниже
     <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-4 text-sm sm:flex-none">
-      <span className="truncate text-neutral-300">
-        {customer.full_name}
-        {customer.role === 'admin' && (
-          <span className="ml-2 rounded bg-amber-500/15 px-1.5 py-0.5 text-xs text-amber-400">админ</span>
+      <span className="flex min-w-0 items-center gap-2 text-neutral-300">
+        <span className="truncate">{customer.full_name}</span>
+        {customer.role !== 'customer' && (
+          <span className="shrink-0 rounded bg-amber-500/15 px-1.5 py-0.5 text-xs text-amber-400">
+            {customer.role === 'root' ? 'главный админ' : 'админ'}
+          </span>
         )}
       </span>
       <button type="button" onClick={() => void logout()} className="text-neutral-400 transition hover:text-white">

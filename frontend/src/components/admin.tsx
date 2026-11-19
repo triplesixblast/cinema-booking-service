@@ -75,8 +75,8 @@ export function Panel({ title, onClose, children }: { title: string; onClose: ()
   )
 }
 
-// RowActions — «Изменить» и удаление с подтверждением прямо в строке
-export function RowActions({ onEdit, onDelete, deleting }: { onEdit: () => void; onDelete: () => void; deleting: boolean }) {
+// RowActions — «Изменить» и удаление с подтверждением прямо в строке; без обработчика кнопки нет
+export function RowActions({ onEdit, onDelete, deleting }: { onEdit?: () => void; onDelete?: () => void; deleting: boolean }) {
   const [asking, setAsking] = useState(false)
   const link = 'transition disabled:opacity-60'
   return (
@@ -89,7 +89,7 @@ export function RowActions({ onEdit, onDelete, deleting }: { onEdit: () => void;
             disabled={deleting}
             onClick={() => {
               setAsking(false)
-              onDelete()
+              onDelete?.()
             }}
             className={`${link} text-red-400 hover:text-red-300`}
           >
@@ -101,12 +101,16 @@ export function RowActions({ onEdit, onDelete, deleting }: { onEdit: () => void;
         </>
       ) : (
         <>
-          <button type="button" onClick={onEdit} className={`${link} text-neutral-300 hover:text-white`}>
-            Изменить
-          </button>
-          <button type="button" disabled={deleting} onClick={() => { setAsking(true) }} className={`${link} text-red-400 hover:text-red-300`}>
-            Удалить
-          </button>
+          {onEdit && (
+            <button type="button" onClick={onEdit} className={`${link} text-neutral-300 hover:text-white`}>
+              Изменить
+            </button>
+          )}
+          {onDelete && (
+            <button type="button" disabled={deleting} onClick={() => { setAsking(true) }} className={`${link} text-red-400 hover:text-red-300`}>
+              Удалить
+            </button>
+          )}
         </>
       )}
     </span>
