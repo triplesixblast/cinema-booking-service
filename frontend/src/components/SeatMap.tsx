@@ -85,7 +85,7 @@ export function SeatMap({ seats, selected, onToggle, canAdd }: SeatMapProps) {
                         aria-pressed={onToggle ? chosen : undefined}
                         disabled={!enabled}
                         onClick={() => onToggle?.(seat)}
-                        className={`${seatShape} size-7 text-[10px] transition enabled:cursor-pointer enabled:hover:border-red-400 ${view === 'free' ? freeColors[seat.seat_type] : takenColors[view]}`}
+                        className={`${seatShape} size-7 text-[0.625rem] transition enabled:cursor-pointer enabled:hover:border-red-400 ${view === 'free' ? freeColors[seat.seat_type] : takenColors[view]}`}
                       >
                         {seat.number}
                       </button>

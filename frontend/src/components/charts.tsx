@@ -40,7 +40,7 @@ export function RankedBars({ title, rows }: { title: string; rows: BarRow[] }) {
             interval="preserveStartEnd"
             minTickGap={16}
             stroke={color.grid}
-            tick={{ fill: color.axis, fontSize: 12 }}
+            tick={{ fill: color.axis, fontSize: '0.75rem' }}
             tickLine={false}
           />
           <YAxis
@@ -48,7 +48,7 @@ export function RankedBars({ title, rows }: { title: string; rows: BarRow[] }) {
             dataKey="name"
             width="auto"
             tickFormatter={(name: string) => (name.length > maxName ? `${name.slice(0, maxName - 1)}…` : name)}
-            tick={{ fill: color.name, fontSize: 13 }}
+            tick={{ fill: color.name, fontSize: '0.8125rem' }}
             tickLine={false}
             axisLine={false}
           />
