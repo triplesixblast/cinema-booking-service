@@ -1,5 +1,4 @@
 -- +goose Up
--- конец сеанса для проверки пересечений: длительность фильма плюс 15 минут на уборку зала
 -- +goose StatementBegin
 CREATE OR REPLACE FUNCTION session_end(p_starts_at TIMESTAMP, p_duration_min INT)
 RETURNS TIMESTAMP LANGUAGE sql IMMUTABLE AS $$
@@ -7,9 +6,6 @@ RETURNS TIMESTAMP LANGUAGE sql IMMUTABLE AS $$
 $$;
 -- +goose StatementEnd
 
--- сеансы в одном зале не должны пересекаться.
--- две транзакции не видят незакоммиченные сеансы друг друга, поэтому строка зала
--- блокируется, и сеансы одного зала добавляются и переносятся по очереди
 -- +goose StatementBegin
 CREATE OR REPLACE FUNCTION trg_check_session_overlap() RETURNS trigger AS $$
 DECLARE
@@ -43,7 +39,6 @@ CREATE TRIGGER session_overlap
     FOR EACH ROW EXECUTE FUNCTION trg_check_session_overlap();
 
 
--- цена места: базовая цена сеанса × коэффициент типа места
 -- +goose StatementBegin
 CREATE OR REPLACE FUNCTION seat_price(p_base_price NUMERIC, p_seat_type seat_type)
 RETURNS NUMERIC LANGUAGE sql STABLE AS $$
@@ -51,7 +46,6 @@ RETURNS NUMERIC LANGUAGE sql STABLE AS $$
 $$;
 -- +goose StatementEnd
 
--- проверки при продаже билета + автоматический расчёт цены
 -- +goose StatementBegin
 CREATE OR REPLACE FUNCTION trg_ticket_before_insert() RETURNS trigger AS $$
 DECLARE
@@ -89,7 +83,6 @@ CREATE TRIGGER ticket_before_insert
     FOR EACH ROW EXECUTE FUNCTION trg_ticket_before_insert();
 
 
--- пересчёт суммы заказа при любом изменении билетов
 -- +goose StatementBegin
 CREATE OR REPLACE FUNCTION trg_recalc_order_total() RETURNS trigger AS $$
 DECLARE
@@ -109,7 +102,6 @@ CREATE TRIGGER recalc_order_total
     FOR EACH ROW EXECUTE FUNCTION trg_recalc_order_total();
 
 
--- журнал изменения цены сеанса
 -- +goose StatementBegin
 CREATE OR REPLACE FUNCTION trg_log_price_change() RETURNS trigger AS $$
 BEGIN
@@ -128,7 +120,6 @@ CREATE TRIGGER log_price_change
 
 
 
--- id места по залу, ряду и номеру
 -- +goose StatementBegin
 CREATE OR REPLACE FUNCTION seat_of(p_hall INT, p_row INT, p_seat INT)
 RETURNS INT LANGUAGE sql STABLE AS $$
@@ -136,7 +127,6 @@ RETURNS INT LANGUAGE sql STABLE AS $$
 $$;
 -- +goose StatementEnd
 
--- покупка нескольких мест одной транзакцией, если хоть одно место занято, откатывается весь заказ
 -- +goose StatementBegin
 CREATE OR REPLACE PROCEDURE buy_tickets(
     p_customer INT,
@@ -159,9 +149,6 @@ END;
 $$;
 -- +goose StatementEnd
 
--- возврат заказа: разрешён не позже чем за час до начала сеанса.
--- возвращать можно только оплаченный заказ; FOR UPDATE ставит второй одновременный
--- возврат в очередь, и после первого он увидит статус refunded
 -- +goose StatementBegin
 CREATE OR REPLACE PROCEDURE refund_order(p_order_id INT)
 LANGUAGE plpgsql AS $$
@@ -195,7 +182,6 @@ END;
 $$;
 -- +goose StatementEnd
 
--- заполненность зала на сеансе, %
 -- +goose StatementBegin
 CREATE OR REPLACE FUNCTION session_occupancy(p_session INT)
 RETURNS NUMERIC LANGUAGE sql STABLE AS $$
@@ -209,7 +195,6 @@ RETURNS NUMERIC LANGUAGE sql STABLE AS $$
 $$;
 -- +goose StatementEnd
 
--- свободные места на сеансе
 -- +goose StatementBegin
 CREATE OR REPLACE FUNCTION free_seats(p_session INT)
 RETURNS TABLE (seat_id INT, row_num INT, seat_num INT, seat_type seat_type)
@@ -226,7 +211,6 @@ LANGUAGE sql STABLE AS $$
 $$;
 -- +goose StatementEnd
 
--- материализованное представление для отчёта по выручке
 CREATE MATERIALIZED VIEW movie_revenue AS
 SELECT m.id, m.title,
        count(t.id)              AS tickets_sold,
@@ -236,7 +220,6 @@ SELECT m.id, m.title,
   LEFT JOIN tickets  t ON t.session_id = s.id AND t.status = 'active'
  GROUP BY m.id, m.title;
 
--- без уникального индекса не работает REFRESH MATERIALIZED VIEW CONCURRENTLY
 CREATE UNIQUE INDEX uq_movie_revenue_id ON movie_revenue (id);
 
 -- +goose Down

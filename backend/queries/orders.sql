@@ -17,7 +17,6 @@ SELECT count(*)
  WHERE customer_id = @customer_id;
 
 -- name: ListOrderTickets :many
--- buy_tickets создаёт все билеты заказа на один сеанс, поэтому сеанс у заказа один
 SELECT t.order_id, t.id, t.seat_id, st.row_num, st.seat_num, st.seat_type, t.price, t.status,
        s.id AS session_id, s.starts_at,
        m.id AS movie_id, m.title, m.duration_min, m.age_rating,

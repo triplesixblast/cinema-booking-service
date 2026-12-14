@@ -18,7 +18,6 @@ services:
   redis:
     image: redis:7
     container_name: cinema_redis
-    # Ex — уведомления об истечении ключей: по ним бэкенд узнаёт, что бронь места истекла
     command: ["redis-server", "--appendonly", "yes", "--notify-keyspace-events", "Ex"]
     ports:
       - "6379:6379"
@@ -34,7 +33,6 @@ services:
     image: cinema-backend:dev
     container_name: cinema_backend
     profiles: [app]
-    # только localhost: иначе Prometheus достучится до него ещё и через host.docker.internal и посчитает дважды
     ports:
       - "127.0.0.1:8080:8080"
     environment:
@@ -73,7 +71,6 @@ services:
     command:
       - --config.file=/etc/prometheus/prometheus.yml
       - --storage.tsdb.retention.time=7d
-    # бэкенд из make run живёт на хосте, а на Linux имени host.docker.internal без этого нет
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
