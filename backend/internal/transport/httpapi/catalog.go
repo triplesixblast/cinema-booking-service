@@ -140,6 +140,7 @@ type movieRequest struct {
 	AgeRating   string  `json:"age_rating"   validate:"required,oneof=0+ 6+ 12+ 16+ 18+"`
 	ReleaseYear int32   `json:"release_year" validate:"omitempty,min=1895,max=2100"`
 	Description string  `json:"description"  validate:"max=5000"`
+	PosterURL   string  `json:"poster_url"   validate:"omitempty,max=2048,http_url"`
 	GenreIDs    []int32 `json:"genre_ids"    validate:"max=10,unique,dive,min=1"`
 }
 
@@ -150,6 +151,7 @@ func (r movieRequest) input() domain.MovieInput {
 		AgeRating:   r.AgeRating,
 		ReleaseYear: r.ReleaseYear,
 		Description: r.Description,
+		PosterURL:   r.PosterURL,
 		GenreIDs:    r.GenreIDs,
 	}
 }
@@ -161,6 +163,7 @@ type movieResponse struct {
 	AgeRating   string          `json:"age_rating"`
 	ReleaseYear int32           `json:"release_year,omitempty"`
 	Description string          `json:"description,omitempty"`
+	PosterURL   string          `json:"poster_url,omitempty"`
 	Genres      []genreResponse `json:"genres"`
 }
 
@@ -172,6 +175,7 @@ func toMovieResponse(m domain.Movie) movieResponse {
 		AgeRating:   m.AgeRating,
 		ReleaseYear: m.ReleaseYear,
 		Description: m.Description,
+		PosterURL:   m.PosterURL,
 		Genres:      mapSlice(m.Genres, toGenreResponse),
 	}
 }

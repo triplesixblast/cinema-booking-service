@@ -175,9 +175,10 @@ func TestMovieInputIsTrimmed(t *testing.T) {
 		DurationMin: 155,
 		AgeRating:   "12+",
 		Description: "\n Пустыня. ",
+		PosterURL:   " https://example.com/poster.jpg ",
 		GenreIDs:    []int32{3, 4},
 	}
-	want := domain.MovieInput{Title: "Дюна", DurationMin: 155, AgeRating: "12+", Description: "Пустыня.", GenreIDs: []int32{3, 4}}
+	want := domain.MovieInput{Title: "Дюна", DurationMin: 155, AgeRating: "12+", Description: "Пустыня.", PosterURL: "https://example.com/poster.jpg", GenreIDs: []int32{3, 4}}
 
 	_, err := svc.CreateMovie(t.Context(), in)
 	require.NoError(t, err)

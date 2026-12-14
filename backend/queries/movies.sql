@@ -1,5 +1,5 @@
 -- name: ListMovies :many
-SELECT id, title, duration_min, age_rating, release_year, description,
+SELECT id, title, duration_min, age_rating, release_year, description, poster_url,
        count(*) OVER () AS total
   FROM movies
  WHERE sqlc.narg(pattern)::text IS NULL
@@ -14,12 +14,12 @@ SELECT count(*)
     OR title ILIKE sqlc.narg(pattern);
 
 -- name: GetMovie :one
-SELECT id, title, duration_min, age_rating, release_year, description
+SELECT id, title, duration_min, age_rating, release_year, description, poster_url
   FROM movies
  WHERE id = @id;
 
 -- name: ListMoviesByIDs :many
-SELECT id, title, duration_min, age_rating, release_year, description
+SELECT id, title, duration_min, age_rating, release_year, description, poster_url
   FROM movies
  WHERE id = ANY(@ids::int[]);
 
@@ -31,8 +31,8 @@ SELECT mg.movie_id, g.id, g.name
  ORDER BY g.name;
 
 -- name: CreateMovie :one
-INSERT INTO movies (title, duration_min, age_rating, release_year, description)
-VALUES (@title, @duration_min, @age_rating, @release_year, @description)
+INSERT INTO movies (title, duration_min, age_rating, release_year, description, poster_url)
+VALUES (@title, @duration_min, @age_rating, @release_year, @description, @poster_url)
 RETURNING id;
 
 -- name: UpdateMovie :execrows
@@ -41,7 +41,8 @@ UPDATE movies
        duration_min = @duration_min,
        age_rating   = @age_rating,
        release_year = @release_year,
-       description  = @description
+       description  = @description,
+       poster_url   = @poster_url
  WHERE id = @id;
 
 -- name: DeleteMovieGenres :exec

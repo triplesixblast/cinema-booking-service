@@ -765,6 +765,11 @@ export interface components {
              */
             release_year?: number;
             description?: string;
+            /**
+             * Format: uri
+             * @description Ссылка на постер, отсутствует, если не указана
+             */
+            poster_url?: string;
             genres: components["schemas"]["Genre"][];
         };
         MovieInput: {
@@ -778,6 +783,8 @@ export interface components {
              */
             release_year?: number;
             description?: string;
+            /** @description Необязательная ссылка на постер (HTTP или HTTPS); пустая строка удаляет ссылку */
+            poster_url?: string;
             genre_ids?: number[];
         };
         MoviePage: components["schemas"]["PageMeta"] & {

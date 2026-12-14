@@ -91,8 +91,7 @@ export function ReportsAdmin() {
   )
 }
 
-// ReportResult показывает отчёт, когда он загрузился, и под ним выполненный SQL
-function ReportResult<T extends { sql: string }>({ query, children }: { query: UseQueryResult<T>; children: (data: T) => ReactNode }) {
+function ReportResult<T>({ query, children }: { query: UseQueryResult<T>; children: (data: T) => ReactNode }) {
   if (query.isError) {
     return <LoadError error={query.error} onRetry={() => void query.refetch()} />
   }
@@ -102,12 +101,6 @@ function ReportResult<T extends { sql: string }>({ query, children }: { query: U
   return (
     <div className={`transition-opacity ${query.isPlaceholderData ? 'opacity-60' : ''}`}>
       {children(query.data)}
-      <details className="mt-6 rounded-xl border border-neutral-800">
-        <summary className="cursor-pointer px-4 py-3 text-sm text-neutral-300 hover:text-white">SQL-запрос</summary>
-        <pre className="overflow-x-auto border-t border-neutral-800 px-4 py-3 text-xs leading-relaxed text-neutral-300">
-          <code>{query.data.sql}</code>
-        </pre>
-      </details>
     </div>
   )
 }

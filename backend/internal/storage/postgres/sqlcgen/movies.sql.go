@@ -39,8 +39,8 @@ func (q *Queries) CountMovies(ctx context.Context, pattern *string) (int64, erro
 }
 
 const createMovie = `-- name: CreateMovie :one
-INSERT INTO movies (title, duration_min, age_rating, release_year, description)
-VALUES ($1, $2, $3, $4, $5)
+INSERT INTO movies (title, duration_min, age_rating, release_year, description, poster_url)
+VALUES ($1, $2, $3, $4, $5, $6)
 RETURNING id
 `
 
@@ -50,6 +50,7 @@ type CreateMovieParams struct {
 	AgeRating   string
 	ReleaseYear *int32
 	Description *string
+	PosterURL   *string
 }
 
 func (q *Queries) CreateMovie(ctx context.Context, arg CreateMovieParams) (int32, error) {
@@ -59,6 +60,7 @@ func (q *Queries) CreateMovie(ctx context.Context, arg CreateMovieParams) (int32
 		arg.AgeRating,
 		arg.ReleaseYear,
 		arg.Description,
+		arg.PosterURL,
 	)
 	var id int32
 	err := row.Scan(&id)
@@ -89,7 +91,7 @@ func (q *Queries) DeleteMovieGenres(ctx context.Context, movieID int32) error {
 }
 
 const getMovie = `-- name: GetMovie :one
-SELECT id, title, duration_min, age_rating, release_year, description
+SELECT id, title, duration_min, age_rating, release_year, description, poster_url
   FROM movies
  WHERE id = $1
 `
@@ -104,6 +106,7 @@ func (q *Queries) GetMovie(ctx context.Context, id int32) (Movie, error) {
 		&i.AgeRating,
 		&i.ReleaseYear,
 		&i.Description,
+		&i.PosterURL,
 	)
 	return i, err
 }
@@ -143,7 +146,7 @@ func (q *Queries) ListMovieGenres(ctx context.Context, movieIds []int32) ([]List
 }
 
 const listMovies = `-- name: ListMovies :many
-SELECT id, title, duration_min, age_rating, release_year, description,
+SELECT id, title, duration_min, age_rating, release_year, description, poster_url,
        count(*) OVER () AS total
   FROM movies
  WHERE $1::text IS NULL
@@ -165,6 +168,7 @@ type ListMoviesRow struct {
 	AgeRating   string
 	ReleaseYear *int32
 	Description *string
+	PosterURL   *string
 	Total       int64
 }
 
@@ -184,6 +188,7 @@ func (q *Queries) ListMovies(ctx context.Context, arg ListMoviesParams) ([]ListM
 			&i.AgeRating,
 			&i.ReleaseYear,
 			&i.Description,
+			&i.PosterURL,
 			&i.Total,
 		); err != nil {
 			return nil, err
@@ -197,7 +202,7 @@ func (q *Queries) ListMovies(ctx context.Context, arg ListMoviesParams) ([]ListM
 }
 
 const listMoviesByIDs = `-- name: ListMoviesByIDs :many
-SELECT id, title, duration_min, age_rating, release_year, description
+SELECT id, title, duration_min, age_rating, release_year, description, poster_url
   FROM movies
  WHERE id = ANY($1::int[])
 `
@@ -218,6 +223,7 @@ func (q *Queries) ListMoviesByIDs(ctx context.Context, ids []int32) ([]Movie, er
 			&i.AgeRating,
 			&i.ReleaseYear,
 			&i.Description,
+			&i.PosterURL,
 		); err != nil {
 			return nil, err
 		}
@@ -235,8 +241,9 @@ UPDATE movies
        duration_min = $2,
        age_rating   = $3,
        release_year = $4,
-       description  = $5
- WHERE id = $6
+       description  = $5,
+       poster_url   = $6
+ WHERE id = $7
 `
 
 type UpdateMovieParams struct {
@@ -245,6 +252,7 @@ type UpdateMovieParams struct {
 	AgeRating   string
 	ReleaseYear *int32
 	Description *string
+	PosterURL   *string
 	ID          int32
 }
 
@@ -255,6 +263,7 @@ func (q *Queries) UpdateMovie(ctx context.Context, arg UpdateMovieParams) (int64
 		arg.AgeRating,
 		arg.ReleaseYear,
 		arg.Description,
+		arg.PosterURL,
 		arg.ID,
 	)
 	if err != nil {

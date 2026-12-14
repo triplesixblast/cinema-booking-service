@@ -20,6 +20,9 @@ export function AfishaMovie({ movie, sessions }: { movie: SessionMovie; sessions
 
   return (
     <li className="rounded-xl border border-neutral-800 bg-neutral-900/60 p-5">
+      {details.data?.poster_url && (
+        <img src={details.data.poster_url} alt={`Постер фильма «${movie.title}»`} className="mb-4 aspect-[2/3] w-32 rounded-lg object-cover" loading="lazy" onError={(event) => { event.currentTarget.hidden = true }} />
+      )}
       <div className="flex items-start justify-between gap-3">
         <h2 className="text-xl font-medium">{movie.title}</h2>
         <span className="shrink-0 rounded border border-neutral-700 px-1.5 py-0.5 text-xs text-neutral-300">

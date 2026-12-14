@@ -336,7 +336,7 @@ func TestListValidation(t *testing.T) {
 func TestCreateMovie(t *testing.T) {
 	fake := &fakeCatalog{}
 	body := `{"title":"Дюна","duration_min":155,"age_rating":"12+","release_year":2021,
-	          "description":"Пустыня.","genre_ids":[3,4]}`
+	          "description":"Пустыня.","poster_url":"https://example.com/poster.jpg","genre_ids":[3,4]}`
 
 	rec := send(t, newCatalogServer(t, fake), http.MethodPost, "/api/v1/movies", body, adminToken)
 
@@ -344,7 +344,7 @@ func TestCreateMovie(t *testing.T) {
 	assert.Equal(t, "/api/v1/movies/42", rec.Header().Get(echo.HeaderLocation))
 	assert.Equal(t, &domain.MovieInput{
 		Title: "Дюна", DurationMin: 155, AgeRating: "12+", ReleaseYear: 2021,
-		Description: "Пустыня.", GenreIDs: []int32{3, 4},
+		Description: "Пустыня.", PosterURL: "https://example.com/poster.jpg", GenreIDs: []int32{3, 4},
 	}, fake.movie)
 	assert.Equal(t, "Дюна", decodeJSON[movieResponse](t, rec).Title)
 }
@@ -518,4 +518,22 @@ func TestListCustomersHidesPasswordHash(t *testing.T) {
 	assert.NotContains(t, rec.Body.String(), "password")
 	assert.NotContains(t, rec.Body.String(), testCustomer.PasswordHash)
 	assert.Contains(t, rec.Body.String(), `"total":1`)
+}
+
+func TestMoviePosterURL(t *testing.T) {
+	for _, method := range []string{http.MethodPost, http.MethodPut} {
+		path := "/api/v1/movies"
+		if method == http.MethodPut {
+			path += "/42"
+		}
+		t.Run(method, func(t *testing.T) {
+			fake := &fakeCatalog{}
+			body := `{"title":"Дюна","duration_min":155,"age_rating":"12+","poster_url":"javascript:alert(1)"}`
+			rec := send(t, newCatalogServer(t, fake), method, path, body, adminToken)
+			assert.Equal(t, http.StatusBadRequest, rec.Code)
+			assert.False(t, fake.called)
+		})
+	}
+	response := toMovieResponse(domain.Movie{PosterURL: "https://example.com/poster.jpg"})
+	assert.Equal(t, "https://example.com/poster.jpg", response.PosterURL)
 }

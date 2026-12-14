@@ -12,6 +12,7 @@ type Movie struct {
 	AgeRating   string
 	ReleaseYear int32 // 0 — год не указан
 	Description string
+	PosterURL   string
 	Genres      []Genre
 }
 
@@ -32,6 +33,7 @@ type MovieInput struct {
 	AgeRating   string
 	ReleaseYear int32
 	Description string
+	PosterURL   string
 	GenreIDs    []int32
 }
 

@@ -87,6 +87,8 @@ func fieldMessage(fe validator.FieldError) string {
 	switch fe.Tag() {
 	case "required", "notblank":
 		return "Обязательное поле"
+	case "http_url":
+		return "Укажите ссылку HTTP или HTTPS"
 	case "email":
 		return "Некорректный email"
 	case "phone":

@@ -37,6 +37,7 @@ func (r *Movies) List(ctx context.Context, q domain.ListQuery) (domain.Page[doma
 			AgeRating:   row.AgeRating,
 			ReleaseYear: row.ReleaseYear,
 			Description: row.Description,
+			PosterURL:   row.PosterURL,
 		})
 	}
 	if len(rows) > 0 {
@@ -92,6 +93,7 @@ func (r *Movies) Create(ctx context.Context, in domain.MovieInput) (domain.Movie
 			AgeRating:   in.AgeRating,
 			ReleaseYear: nullIfZero(in.ReleaseYear),
 			Description: nullIfEmpty(in.Description),
+			PosterURL:   nullIfEmpty(in.PosterURL),
 		})
 		if err != nil {
 			return fmt.Errorf("create movie: %w", mapError(err))
@@ -117,6 +119,7 @@ func (r *Movies) Update(ctx context.Context, id int32, in domain.MovieInput) (do
 			AgeRating:   in.AgeRating,
 			ReleaseYear: nullIfZero(in.ReleaseYear),
 			Description: nullIfEmpty(in.Description),
+			PosterURL:   nullIfEmpty(in.PosterURL),
 		})
 		if err := execByID("update", "movie", id, n, mapError(err)); err != nil {
 			return err
@@ -184,6 +187,9 @@ func toMovie(row sqlcgen.Movie) domain.Movie {
 	}
 	if row.Description != nil {
 		m.Description = *row.Description
+	}
+	if row.PosterURL != nil {
+		m.PosterURL = *row.PosterURL
 	}
 	return m
 }

@@ -122,6 +122,7 @@ function MovieForm({ movie, onClose }: { movie: Movie | null; onClose: () => voi
       // пустое поле — 0, для API это «год не указан»
       release_year: Number(formText(form, 'release_year')),
       description: formText(form, 'description'),
+      poster_url: formText(form, 'poster_url'),
       genre_ids: form.getAll('genre_ids').map(Number),
     })
   }
@@ -159,6 +160,7 @@ function MovieForm({ movie, onClose }: { movie: Movie | null; onClose: () => voi
             error={fields.release_year}
           />
         </div>
+        <Field label="Ссылка на постер" name="poster_url" type="url" maxLength={2048} defaultValue={movie?.poster_url} hint="Необязательно, ссылка HTTP или HTTPS" error={fields.poster_url} />
         <TextAreaField
           label="Описание"
           name="description"

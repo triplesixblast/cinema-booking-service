@@ -1446,6 +1446,10 @@ components:
           description: Нет в ответе, если год не указан
         description:
           type: string
+        poster_url:
+          type: string
+          format: uri
+          description: Ссылка на постер, отсутствует, если не указана
         genres:
           type: array
           items:
@@ -1474,6 +1478,10 @@ components:
         description:
           type: string
           maxLength: 5000
+        poster_url:
+          type: string
+          maxLength: 2048
+          description: Необязательная ссылка на постер (HTTP или HTTPS); пустая строка удаляет ссылку
         genre_ids:
           type: array
           maxItems: 10

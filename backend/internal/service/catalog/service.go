@@ -227,5 +227,6 @@ func trimQuery(q domain.ListQuery) domain.ListQuery {
 func trimMovie(in domain.MovieInput) domain.MovieInput {
 	in.Title = strings.TrimSpace(in.Title)
 	in.Description = strings.TrimSpace(in.Description)
+	in.PosterURL = strings.TrimSpace(in.PosterURL)
 	return in
 }
