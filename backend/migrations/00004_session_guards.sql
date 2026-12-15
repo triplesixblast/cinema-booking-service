@@ -1,5 +1,4 @@
 -- +goose Up
--- если фильм стал длиннее, его будущие сеансы могут наложиться на соседние в зале
 
 -- +goose StatementBegin
 CREATE FUNCTION trg_check_movie_duration() RETURNS trigger AS $$
@@ -26,9 +25,6 @@ CREATE TRIGGER movie_duration_check
     AFTER UPDATE OF duration_min ON movies
     FOR EACH ROW WHEN (NEW.duration_min > OLD.duration_min)
     EXECUTE FUNCTION trg_check_movie_duration();
-
--- проданный билет привязан к месту в зале и ко времени сеанса,
--- поэтому после продажи менять можно только цену для следующих покупок
 
 -- +goose StatementBegin
 CREATE FUNCTION trg_check_session_tickets() RETURNS trigger AS $$
